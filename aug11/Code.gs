@@ -13,46 +13,57 @@
 //             "Inventory" sheet.
 //
 // ===============================================================
-var COL_INV_CUSTOMER_NAME = 1;
-var COL_INV_CUSTOMER_EMAIL = 2;
-var COL_INV_CUSTOMER_PHONE = 3;
-var COL_INV_DATE = 4;
-var COL_INV_TITLE = 5;
-var COL_INV_SIZE = 6; // Friendly Name for Size
-var COL_INV_PACKAGING = 7;
-var COL_INV_CONDITION = 8;
-var COL_INV_SHOES = 9;
-var COL_INV_PAYMENT_METHOD = 10;
-var COL_INV_COST = 11;
-var COL_INV_LIST_PRICE = 12;
-var COL_INV_SIZE_LABEL = 13;
+// NEW COLUMN ORDER - Phase 1 Restructuring
+var COL_INV_BRAND = 1;           // NEW - Brand/Vendor field (first position)
+var COL_INV_ITEM_TYPE = 2;       // NEW - Item Type field (second position)
+var COL_INV_ITEM_DESC = 3;       // NEW - Item description field (third position)
+var COL_INV_ITEM_NOTES = 4;      // NEW - Additional notes field (fourth position)
+var COL_INV_CUSTOMER_NAME = 5;   // Moved from position 1
+var COL_INV_CUSTOMER_EMAIL = 6;  // Moved from position 2
+var COL_INV_CUSTOMER_ID = 7;     // RENAMED from PHONE (was position 3)
+var COL_INV_DATE = 8;            // Moved from position 4
+var COL_INV_SIZE = 9;            // Moved from position 6
+var COL_INV_PACKAGING = 10;      // Moved - now variant + metafield
+var COL_INV_CONDITION = 11;      // Moved - now variant + metafield
+var COL_INV_SHOES = 12;          // Moved from position 9
+var COL_INV_PAYMENT_METHOD = 13; // Moved from position 10
+var COL_INV_COST = 14;           // Moved from position 11
+var COL_INV_LIST_PRICE = 15;     // Moved from position 12
 
-// --- Metafield ID and Type columns ---
-var COL_INV_SIZE_ID = 14;
-var COL_INV_SIZE_TYPE = 15;
-var COL_INV_COLOR_LABEL = 16;
-var COL_INV_COLOR_ID = 17;
-var COL_INV_COLOR_TYPE = 18;
-var COL_INV_FABRIC_ID = 19;
-var COL_INV_FABRIC_TYPE = 20;
-var COL_INV_AGE_GROUP_ID = 21;
-var COL_INV_AGE_GROUP_TYPE = 22;
-var COL_INV_NECKLINE_ID = 23;
-var COL_INV_NECKLINE_TYPE = 24;
-var COL_INV_TARGET_GENDER_ID = 25;
-var COL_INV_TARGET_GENDER_TYPE = 26;
-var COL_INV_COLLECTIONS_ID = 27;
-var COL_INV_COLLECTIONS_TYPE = 28;
-
-// --- Bulk Listing column ---
-var COL_INV_BULK_LISTING = 29;
+// --- Keep optional fields ---
+var COL_INV_COLOR_LABEL = 16;    // Keep optional (moved from 16)
+var COL_INV_COLOR_ID = 17;       // Keep optional (moved from 17)
+var COL_INV_COLLECTIONS_ID = 18; // Keep (moved from 27)
+var COL_INV_BULK_LISTING = 19;   // Keep (moved from 29)
+var COL_INV_ALIAS = 20;          // NEW - Archive trigger checkbox
 
 // --- System and Tracking columns ---
-var COL_INV_SKU = 30;
-var COL_INV_TRANSACTION_ID = 31;
-var COL_INV_ITEM_ID = 32;
-var COL_INV_UPLOADED = 33;
-var COL_INV_PRINT = 34;
+var COL_INV_SKU = 21;            // Moved from position 30
+var COL_INV_TRANSACTION_ID = 22; // Moved from position 31
+var COL_INV_ITEM_ID = 23;        // Moved from position 32
+var COL_INV_UPLOADED = 24;       // Moved from position 33
+var COL_INV_PRINT = 25;          // Moved from position 34
+
+// --- Size metafield columns (keeping for Size variant+metafield) ---
+var COL_INV_SIZE_ID = 26;        // Keep for Size metafield
+var COL_INV_SIZE_TYPE = 27;      // Keep for Size metafield
+
+// --- Packaging metafield columns (NEW - implementing as variant+metafield like Size) ---
+var COL_INV_PACKAGING_ID = 28;   // NEW - Packaging metafield ID
+var COL_INV_PACKAGING_TYPE = 29; // NEW - Packaging metafield type
+
+// --- Condition metafield columns (NEW - implementing as variant+metafield like Size) ---
+var COL_INV_CONDITION_ID = 30;   // NEW - Condition metafield ID
+var COL_INV_CONDITION_TYPE = 31; // NEW - Condition metafield type
+
+// REMOVED FIELDS (as per Phase 1.4):
+// - COL_INV_FABRIC_ID and COL_INV_FABRIC_TYPE
+// - COL_INV_AGE_GROUP_ID and COL_INV_AGE_GROUP_TYPE  
+// - COL_INV_NECKLINE_ID and COL_INV_NECKLINE_TYPE
+// - COL_INV_TARGET_GENDER_ID and COL_INV_TARGET_GENDER_TYPE
+// - COL_INV_COLOR_TYPE (keeping only COLOR_LABEL and COLOR_ID)
+// - COL_INV_COLLECTIONS_TYPE (keeping only COLLECTIONS_ID)
+// - COL_INV_SIZE_LABEL (redundant with COL_INV_SIZE)
 
 
 // This should point to a cell in your POS sheet that has the payment method dropdown
@@ -60,6 +71,408 @@ var CEL_PAYMENT_METHOD = "P22";
 
 // Global counter for unique IDs - using var instead of let to avoid redeclaration issues
 var counter = 0;
+
+// ===============================================================
+//
+//                  CUSTOMER MANAGEMENT FUNCTIONS
+//                          (Phase 2)
+//
+// ===============================================================
+
+/**
+ * Creates the Customers sheet with proper structure
+ * @return {Sheet} The created or existing Customers sheet
+ */
+function createCustomersSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var customersSheet = ss.getSheetByName('Customers');
+  
+  if (!customersSheet) {
+    customersSheet = ss.insertSheet('Customers');
+    
+    // Set up headers for customer database
+    var headers = [
+      'Customer Name',
+      'Email', 
+      'ID Number',
+      'Date Added',
+      'Last Transaction',
+      'Total Purchases'
+    ];
+    
+    customersSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    
+    // Format headers
+    customersSheet.getRange(1, 1, 1, headers.length)
+      .setFontWeight('bold')
+      .setBackground('#f0f0f0');
+      
+    // Set column widths
+    customersSheet.setColumnWidth(1, 200); // Customer Name
+    customersSheet.setColumnWidth(2, 250); // Email
+    customersSheet.setColumnWidth(3, 120); // ID Number
+    customersSheet.setColumnWidth(4, 120); // Date Added
+    customersSheet.setColumnWidth(5, 120); // Last Transaction
+    customersSheet.setColumnWidth(6, 120); // Total Purchases
+  }
+  
+  return customersSheet;
+}
+
+/**
+ * Get customer data from Customers sheet for efficient lookups
+ * @return {Object} Customer lookup maps
+ */
+function getCustomerLookups() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var customersSheet = ss.getSheetByName('Customers');
+  var customersByName = {};
+  var customersByEmail = {};
+  var customersById = {};
+  
+  if (customersSheet && customersSheet.getLastRow() > 1) {
+    var data = customersSheet.getRange(2, 1, customersSheet.getLastRow() - 1, 6).getValues();
+    
+    data.forEach(function(row) {
+      var name = row[0];
+      var email = row[1]; 
+      var id = row[2];
+      var dateAdded = row[3];
+      var lastTransaction = row[4];
+      var totalPurchases = row[5];
+      
+      if (name && email && id) {
+        var customer = {
+          name: name, 
+          email: email, 
+          id: id,
+          dateAdded: dateAdded,
+          lastTransaction: lastTransaction,
+          totalPurchases: totalPurchases
+        };
+        customersByName[name.toLowerCase()] = customer;
+        customersByEmail[email.toLowerCase()] = customer;
+        customersById[id.toString()] = customer;
+      }
+    });
+  }
+  
+  return {
+    byName: customersByName,
+    byEmail: customersByEmail,
+    byId: customersById
+  };
+}
+
+/**
+ * Add or update customer in database
+ * @param {string} name - Customer name
+ * @param {string} email - Customer email
+ * @param {string} id - Customer ID number
+ */
+function updateCustomerDatabase(name, email, id) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var customersSheet = ss.getSheetByName('Customers');
+  
+  if (!customersSheet) {
+    customersSheet = createCustomersSheet();
+  }
+  
+  // Clean up name and email
+  name = name.replace(/\s+/g, ' ').trim();
+  email = email.trim().toLowerCase();
+  id = id.toString().trim();
+  
+  // Check if customer exists
+  var customers = getCustomerLookups();
+  var existingCustomer = customers.byId[id] || customers.byEmail[email];
+  
+  if (!existingCustomer) {
+    // Add new customer
+    var newRow = [
+      name,           // Customer Name
+      email,          // Email
+      id,             // ID Number
+      new Date(),     // Date Added
+      new Date(),     // Last Transaction
+      1               // Total Purchases
+    ];
+    customersSheet.appendRow(newRow);
+    Logger.log('Added new customer: ' + name + ' (' + email + ')');
+  } else {
+    // Update existing customer's last transaction and increment purchases
+    var data = customersSheet.getRange(2, 1, customersSheet.getLastRow() - 1, 6).getValues();
+    for (var i = 0; i < data.length; i++) {
+      if (data[i][2].toString() === id || data[i][1].toLowerCase() === email) {
+        // Update last transaction date
+        customersSheet.getRange(i + 2, 5).setValue(new Date());
+        
+        // Increment total purchases
+        var currentPurchases = data[i][5] || 0;
+        customersSheet.getRange(i + 2, 6).setValue(currentPurchases + 1);
+        
+        // Update name and email in case they've changed
+        customersSheet.getRange(i + 2, 1).setValue(name);
+        customersSheet.getRange(i + 2, 2).setValue(email);
+        
+        Logger.log('Updated existing customer: ' + name + ' (' + email + ')');
+        break;
+      }
+    }
+  }
+}
+
+/**
+ * Setup customer validation dropdowns in POS sheet
+ */
+function setupCustomerValidation() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var posSheet = ss.getSheetByName('POS');
+  var customersSheet = ss.getSheetByName('Customers');
+  
+  if (!customersSheet) {
+    customersSheet = createCustomersSheet();
+  }
+  
+  if (customersSheet.getLastRow() > 1) {
+    // Get customer data for dropdowns
+    var customers = getCustomerLookups();
+    var customerNames = Object.keys(customers.byName).map(function(key) {
+      return customers.byName[key].name;
+    });
+    var customerEmails = Object.keys(customers.byEmail).map(function(key) {
+      return customers.byEmail[key].email;
+    });
+    var customerIds = Object.keys(customers.byId);
+    
+    // Add "Add New Customer" option
+    customerNames.unshift('--- Add New Customer ---');
+    customerEmails.unshift('--- Add New Customer ---');
+    customerIds.unshift('--- Add New Customer ---');
+    
+    // Set up data validation for customer name (B1)
+    var nameValidation = SpreadsheetApp.newDataValidation()
+      .requireValueInList(customerNames, true)
+      .build();
+    posSheet.getRange('B1').setDataValidation(nameValidation);
+    
+    // Set up data validation for customer email (B3) 
+    var emailValidation = SpreadsheetApp.newDataValidation()
+      .requireValueInList(customerEmails, true)
+      .build();
+    posSheet.getRange('B3').setDataValidation(emailValidation);
+    
+    // Set up data validation for customer ID (B2)
+    var idValidation = SpreadsheetApp.newDataValidation()
+      .requireValueInList(customerIds, true)
+      .build();
+    posSheet.getRange('B2').setDataValidation(idValidation);
+  }
+}
+
+/**
+ * Validate ID number format (Israeli ID or international format)
+ * @param {string} id - The ID to validate
+ * @return {boolean} True if valid
+ */
+function validateCustomerId(id) {
+  if (!id) return false;
+  
+  id = id.toString().trim();
+  
+  // Israeli ID format (9 digits)
+  if (/^\d{9}$/.test(id)) {
+    return true;
+  }
+  
+  // International ID format (allow alphanumeric, 6-20 characters)
+  if (/^[A-Za-z0-9]{6,20}$/.test(id)) {
+    return true;
+  }
+  
+  // Legacy phone number format (for existing data)
+  if (/^\+?[\d\-\(\)\s]{10,15}$/.test(id)) {
+    return true;
+  }
+  
+  return false;
+}
+
+/**
+ * Validate email format
+ * @param {string} email - The email to validate
+ * @return {boolean} True if valid
+ */
+function validateCustomerEmail(email) {
+  if (!email) return false;
+  var emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailPattern.test(email.trim());
+}
+
+/**
+ * Check for duplicate customer by ID or email
+ * @param {string} name - Customer name
+ * @param {string} email - Customer email  
+ * @param {string} id - Customer ID
+ * @return {Object} Duplicate check result
+ */
+function checkDuplicateCustomer(name, email, id) {
+  var customers = getCustomerLookups();
+  
+  var duplicateById = customers.byId[id.toString()];
+  var duplicateByEmail = customers.byEmail[email.toLowerCase()];
+  
+  return {
+    hasDuplicate: !!(duplicateById || duplicateByEmail),
+    duplicateById: duplicateById,
+    duplicateByEmail: duplicateByEmail,
+    message: duplicateById ? 'Customer with this ID already exists' :
+             duplicateByEmail ? 'Customer with this email already exists' : ''
+  };
+}
+
+/**
+ * Handle customer selection and auto-populate fields
+ * This function is called by the onEdit trigger
+ * @param {string} field - Which field was edited ('name', 'email', or 'id')
+ * @param {string} value - The selected value
+ */
+function handleCustomerSelection(field, value) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var posSheet = ss.getSheetByName('POS');
+  
+  if (value === '--- Add New Customer ---') {
+    // Clear existing values and prompt for new customer
+    posSheet.getRange('B1').clearContent(); // Name
+    posSheet.getRange('B2').clearContent(); // ID
+    posSheet.getRange('B3').clearContent(); // Email
+    
+    SpreadsheetApp.getUi().alert('Please enter new customer information manually and process the invoice. The customer will be automatically added to the database.');
+    return;
+  }
+  
+  var customers = getCustomerLookups();
+  var customer = null;
+  
+  // Find customer based on which field was selected
+  switch (field) {
+    case 'name':
+      customer = customers.byName[value.toLowerCase()];
+      break;
+    case 'email':
+      customer = customers.byEmail[value.toLowerCase()];
+      break;
+    case 'id':
+      customer = customers.byId[value.toString()];
+      break;
+  }
+  
+  if (customer) {
+    // Auto-populate all fields
+    posSheet.getRange('B1').setValue(customer.name);    // Name
+    posSheet.getRange('B2').setValue(customer.id);      // ID
+    posSheet.getRange('B3').setValue(customer.email);   // Email
+  }
+}
+
+/**
+ * Create a menu for customer management functions
+ */
+function createCustomerManagementMenu() {
+  var ui = SpreadsheetApp.getUi();
+  ui.createMenu('Customer Management')
+    .addItem('Setup Customer Dropdowns', 'setupCustomerValidation')
+    .addItem('Refresh Customer Database', 'refreshCustomerDatabase')
+    .addItem('View Customer Statistics', 'showCustomerStatistics')
+    .addSeparator()
+    .addItem('Import Legacy Phone Numbers', 'importLegacyPhoneNumbers')
+    .addItem('Configure Shopify API', 'configureShopifyCredentials')
+    .addSeparator()
+    .addItem('Process Alias Items', 'processAliasItems')
+    .addToUi();
+}
+
+/**
+ * Refresh customer database and update dropdowns
+ */
+function refreshCustomerDatabase() {
+  setupCustomerValidation();
+  SpreadsheetApp.getUi().alert('Customer database refreshed and dropdowns updated.');
+}
+
+/**
+ * Show customer database statistics
+ */
+function showCustomerStatistics() {
+  var customers = getCustomerLookups();
+  var totalCustomers = Object.keys(customers.byId).length;
+  
+  var message = 'Customer Database Statistics:\n\n';
+  message += 'Total Customers: ' + totalCustomers + '\n';
+  
+  if (totalCustomers > 0) {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var customersSheet = ss.getSheetByName('Customers');
+    var data = customersSheet.getRange(2, 1, customersSheet.getLastRow() - 1, 6).getValues();
+    
+    var totalPurchases = 0;
+    var recentCustomers = 0;
+    var oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    
+    data.forEach(function(row) {
+      totalPurchases += (row[5] || 0);
+      if (row[4] && row[4] > oneWeekAgo) {
+        recentCustomers++;
+      }
+    });
+    
+    message += 'Total Purchases: ' + totalPurchases + '\n';
+    message += 'Customers with purchases in last 7 days: ' + recentCustomers;
+  }
+  
+  SpreadsheetApp.getUi().alert(message);
+}
+
+/**
+ * Import legacy phone numbers as customer IDs (placeholder function)
+ */
+function importLegacyPhoneNumbers() {
+  SpreadsheetApp.getUi().alert('Legacy phone number import feature - to be implemented based on specific data migration needs.');
+}
+
+/**
+ * Configure Shopify API credentials for archiving functionality
+ * This should be run once to set up the API connection
+ */
+function configureShopifyCredentials() {
+  var ui = SpreadsheetApp.getUi();
+  
+  var domainResponse = ui.prompt('Configure Shopify API', 'Enter your Shopify domain (without https://):\nExample: your-store.myshopify.com', ui.ButtonSet.OK_CANCEL);
+  if (domainResponse.getSelectedButton() !== ui.Button.OK) {
+    return;
+  }
+  
+  var tokenResponse = ui.prompt('Configure Shopify API', 'Enter your Shopify Admin API Access Token:', ui.ButtonSet.OK_CANCEL);
+  if (tokenResponse.getSelectedButton() !== ui.Button.OK) {
+    return;
+  }
+  
+  var domain = domainResponse.getResponseText().trim();
+  var token = tokenResponse.getResponseText().trim();
+  
+  if (!domain || !token) {
+    ui.alert('Both domain and access token are required.');
+    return;
+  }
+  
+  // Store credentials securely
+  PropertiesService.getScriptProperties().setProperties({
+    'SHOPIFY_DOMAIN': domain,
+    'SHOPIFY_ACCESS_TOKEN': token
+  });
+  
+  ui.alert('Shopify API credentials configured successfully.\nDomain: ' + domain + '\nThe archiveInShopify() function will now work with real API calls.');
+}
 
 // ===============================================================
 //
@@ -182,21 +595,306 @@ function createBulkListingsSheet() {
   if (!bulkSheet) {
     bulkSheet = ss.insertSheet('Bulk Listings');
     
-    // Set up headers matching the Inventory sheet structure
+    // Set up headers matching the NEW Inventory sheet structure (Phase 1)
     var headers = [
-      'Customer Name', 'Customer Email', 'Customer Phone', 'Date',
-      'Title', 'Size', 'Packaging', 'Condition', 'Shoes', 'Payment Method', 'Cost', 'List Price', 'Size Label',
-      'Size ID', 'Size Type', 'Color Label', 'Color ID', 'Color Type',
-      'Fabric ID', 'Fabric Type', 'Age Group ID', 'Age Group Type',
-      'Neckline ID', 'Neckline Type', 'Target Gender ID', 'Target Gender Type',
-      'Collections ID', 'Collections Type', 'Bulk Listing',
-      'SKU', 'Transaction ID', 'Item ID', 'Uploaded', 'Print'
+      'Brand', 'Item Type', 'Item Description', 'Item Notes',
+      'Customer Name', 'Customer Email', 'Customer ID', 'Date',
+      'Size', 'Packaging', 'Condition', 'Shoes', 'Payment Method', 'Cost', 'List Price',
+      'Color Label', 'Color ID', 'Collections ID', 'Bulk Listing', 'Alias',
+      'SKU', 'Transaction ID', 'Item ID', 'Uploaded', 'Print',
+      'Size ID', 'Size Type', 'Packaging ID', 'Packaging Type', 'Condition ID', 'Condition Type'
     ];
     
     bulkSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   }
   
   return bulkSheet;
+}
+
+/**
+ * Creates the Archive sheet with the same column structure as Inventory sheet plus archive metadata
+ */
+function createArchiveSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var archiveSheet = ss.getSheetByName('Archived Items');
+  
+  if (!archiveSheet) {
+    archiveSheet = ss.insertSheet('Archived Items');
+    
+    // Set up headers matching the Inventory sheet structure plus archive metadata
+    var headers = [
+      'Brand', 'Item Type', 'Item Description', 'Item Notes',
+      'Customer Name', 'Customer Email', 'Customer ID', 'Date',
+      'Size', 'Packaging', 'Condition', 'Shoes', 'Payment Method', 'Cost', 'List Price',
+      'Color Label', 'Color ID', 'Collections ID', 'Bulk Listing', 'Alias',
+      'SKU', 'Transaction ID', 'Item ID', 'Uploaded', 'Print',
+      'Size ID', 'Size Type', 'Packaging ID', 'Packaging Type', 'Condition ID', 'Condition Type',
+      'Archive Date', 'Archive Reason'  // Additional archive metadata
+    ];
+    
+    archiveSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  }
+  
+  return archiveSheet;
+}
+
+/**
+ * Process items marked as alias - archive in Shopify and move to Archive sheet
+ * Enhanced with batch processing capabilities
+ */
+function processAliasItems() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var inventorySheet = ss.getSheetByName('Inventory');
+  var archiveSheet = ss.getSheetByName('Archived Items');
+  
+  if (!archiveSheet) {
+    archiveSheet = createArchiveSheet();
+  }
+  
+  if (inventorySheet.getLastRow() < 2) {
+    SpreadsheetApp.getUi().alert('No items found in inventory sheet.');
+    return;
+  }
+  
+  var data = inventorySheet.getDataRange().getValues();
+  var aliasItems = [];
+  var totalAliasItems = 0;
+  
+  // First pass: identify all alias items
+  for (var i = 1; i < data.length; i++) {
+    if (data[i][COL_INV_ALIAS - 1] === true) {
+      aliasItems.push({
+        rowData: data[i],
+        rowIndex: i + 1, // +1 because sheet rows are 1-indexed
+        sku: data[i][COL_INV_SKU - 1]
+      });
+      totalAliasItems++;
+    }
+  }
+  
+  if (totalAliasItems === 0) {
+    SpreadsheetApp.getUi().alert('No items marked for archiving (Alias checkbox not checked).');
+    return;
+  }
+  
+  // Confirm batch processing with user
+  var confirmMessage = 'Found ' + totalAliasItems + ' items marked for archiving.\n\n';
+  confirmMessage += 'This will:\n';
+  confirmMessage += '1. Archive each item in Shopify (if configured)\n';
+  confirmMessage += '2. Move items to Archive sheet\n';
+  confirmMessage += '3. Remove items from Inventory sheet\n\n';
+  confirmMessage += 'Continue with batch processing?';
+  
+  var response = SpreadsheetApp.getUi().alert('Batch Archive Process', confirmMessage, SpreadsheetApp.getUi().ButtonSet.YES_NO);
+  if (response !== SpreadsheetApp.getUi().Button.YES) {
+    return;
+  }
+  
+  // Process items in batches
+  var BATCH_SIZE = 10; // Process 10 items at a time
+  var processedCount = 0;
+  var successCount = 0;
+  var errorCount = 0;
+  var rowsToArchive = [];
+  var archiveRows = [];
+  
+  for (var batchStart = 0; batchStart < aliasItems.length; batchStart += BATCH_SIZE) {
+    var batchEnd = Math.min(batchStart + BATCH_SIZE, aliasItems.length);
+    var currentBatch = aliasItems.slice(batchStart, batchEnd);
+    
+    // Process current batch
+    for (var i = 0; i < currentBatch.length; i++) {
+      var item = currentBatch[i];
+      processedCount++;
+      
+      try {
+        // Archive in Shopify via API (if SKU exists)
+        if (item.sku) {
+          try {
+            archiveInShopify(item.sku);
+            Logger.log('Successfully archived SKU in Shopify: ' + item.sku + ' (' + processedCount + '/' + totalAliasItems + ')');
+          } catch (shopifyError) {
+            Logger.log('Error archiving SKU in Shopify: ' + item.sku + ' - ' + shopifyError.toString());
+            errorCount++;
+            // Continue with local archiving even if Shopify fails
+          }
+        }
+        
+        // Prepare row for archive sheet (add archive timestamp and reason)
+        var archiveRow = item.rowData.slice(); // Copy the row
+        archiveRow.push(new Date()); // Archive date
+        archiveRow.push('Batch processed via processAliasItems() - Item ' + processedCount + ' of ' + totalAliasItems); // Archive reason
+        
+        archiveRows.push(archiveRow);
+        rowsToArchive.push(item.rowIndex);
+        successCount++;
+        
+      } catch (error) {
+        Logger.log('Error processing alias item in row ' + item.rowIndex + ': ' + error.toString());
+        errorCount++;
+      }
+    }
+    
+    // Show progress for larger batches
+    if (totalAliasItems > 20) {
+      Logger.log('Processed ' + processedCount + ' of ' + totalAliasItems + ' alias items (' + Math.round((processedCount/totalAliasItems) * 100) + '%)');
+    }
+    
+    // Small delay between batches to avoid rate limiting
+    if (batchEnd < aliasItems.length) {
+      Utilities.sleep(500); // 0.5 second delay
+    }
+  }
+  
+  // Batch add to archive sheet
+  if (archiveRows.length > 0) {
+    var firstEmptyRow = archiveSheet.getLastRow() + 1;
+    archiveSheet.getRange(firstEmptyRow, 1, archiveRows.length, archiveRows[0].length).setValues(archiveRows);
+  }
+  
+  // Remove archived rows from inventory (in reverse order to maintain row indices)
+  rowsToArchive.sort(function(a, b) { return b - a; }); // Sort descending
+  for (var j = 0; j < rowsToArchive.length; j++) {
+    inventorySheet.deleteRow(rowsToArchive[j]);
+  }
+  
+  // Final status message
+  var statusMessage = 'Batch archive process completed:\n\n';
+  statusMessage += 'Successfully processed: ' + successCount + ' items\n';
+  if (errorCount > 0) {
+    statusMessage += 'Errors encountered: ' + errorCount + ' items\n';
+  }
+  statusMessage += 'Items moved to Archive sheet: ' + successCount + '\n';
+  statusMessage += 'Items removed from Inventory sheet: ' + successCount;
+  
+  SpreadsheetApp.getUi().alert('Archive Complete', statusMessage, SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+/**
+ * Archive a product in Shopify by SKU (set status to 'archived')
+ * @param {string} sku - The SKU of the product to archive
+ */
+function archiveInShopify(sku) {
+  try {
+    // Get Shopify API credentials from Script Properties
+    var shopifyDomain = PropertiesService.getScriptProperties().getProperty('SHOPIFY_DOMAIN');
+    var accessToken = PropertiesService.getScriptProperties().getProperty('SHOPIFY_ACCESS_TOKEN');
+    
+    if (!shopifyDomain || !accessToken) {
+      Logger.log('SHOPIFY ARCHIVE: API credentials not configured for SKU: ' + sku + '. Use "Configure Shopify API" menu option first.');
+      return true; // Don't throw error, just log and continue
+    }
+    
+    // Search for product by SKU - need to search variants since SKU is on variant level
+    var searchUrl = 'https://' + shopifyDomain + '/admin/api/2023-10/products.json?limit=250';
+    var searchResponse = UrlFetchApp.fetch(searchUrl, {
+      'method': 'GET',
+      'headers': {
+        'X-Shopify-Access-Token': accessToken,
+        'Content-Type': 'application/json'
+      },
+      'muteHttpExceptions': true
+    });
+    
+    if (searchResponse.getResponseCode() !== 200) {
+      throw new Error('Failed to search products: ' + searchResponse.getContentText());
+    }
+    
+    var products = JSON.parse(searchResponse.getContentText()).products;
+    var targetProductId = null;
+    
+    // Search through all products and their variants to find matching SKU
+    if (products) {
+      for (var i = 0; i < products.length; i++) {
+        var product = products[i];
+        if (product.variants) {
+          for (var j = 0; j < product.variants.length; j++) {
+            if (product.variants[j].sku === sku) {
+              targetProductId = product.id;
+              break;
+            }
+          }
+        }
+        if (targetProductId) break;
+      }
+    }
+    
+    if (targetProductId) {
+      // Archive the product
+      var archiveUrl = 'https://' + shopifyDomain + '/admin/api/2023-10/products/' + targetProductId + '.json';
+      var archivePayload = JSON.stringify({
+        product: {
+          id: targetProductId,
+          status: 'archived'
+        }
+      });
+      
+      var archiveResponse = UrlFetchApp.fetch(archiveUrl, {
+        'method': 'PUT',
+        'headers': {
+          'X-Shopify-Access-Token': accessToken,
+          'Content-Type': 'application/json'
+        },
+        'payload': archivePayload,
+        'muteHttpExceptions': true
+      });
+      
+      if (archiveResponse.getResponseCode() !== 200) {
+        throw new Error('Failed to archive product: ' + archiveResponse.getContentText());
+      }
+      
+      Logger.log('Successfully archived product with SKU: ' + sku + ' (Product ID: ' + targetProductId + ')');
+    } else {
+      Logger.log('No product found with SKU: ' + sku + ' in Shopify store');
+    }
+    
+    return true;
+    
+  } catch (error) {
+    Logger.log('Error in archiveInShopify for SKU ' + sku + ': ' + error.toString());
+    throw error;
+  }
+}
+
+// ===============================================================
+//
+//                        TRIGGER FUNCTIONS
+//
+// ===============================================================
+
+/**
+ * onEdit trigger to handle customer dropdown selections and auto-population
+ * @param {Event} e - The edit event
+ */
+function onEdit(e) {
+  var range = e.range;
+  var sheet = range.getSheet();
+  
+  // Only process edits on POS sheet in customer fields
+  if (sheet.getName() !== 'POS') return;
+  
+  var row = range.getRow();
+  var col = range.getColumn();
+  var value = range.getValue();
+  
+  // Handle customer field edits (B1 = Name, B2 = ID, B3 = Email)
+  if (row === 1 && col === 2) {
+    // Customer Name selected (B1)
+    handleCustomerSelection('name', value);
+  } else if (row === 2 && col === 2) {
+    // Customer ID selected (B2)
+    handleCustomerSelection('id', value);
+  } else if (row === 3 && col === 2) {
+    // Customer Email selected (B3)
+    handleCustomerSelection('email', value);
+  }
+}
+
+/**
+ * onOpen trigger to create custom menu
+ */
+function onOpen() {
+  createCustomerManagementMenu();
 }
 
 // ===============================================================
@@ -236,23 +934,36 @@ function processInvoice3() {
 
     // --- Get Customer and Transaction Data ---
     var customerName = invoiceSheet.getRange("B1").getValue().replace(/\s+/g, ' ').trim();
-    var customerPhone = invoiceSheet.getRange("B2").getValue();
+    var customerId = invoiceSheet.getRange("B2").getValue(); // CHANGED from customerPhone
     var customerEmail = invoiceSheet.getRange("B3").getValue();
     var timestamp = invoiceSheet.getRange("B4").getValue();
     var paymentMethod = invoiceSheet.getRange(CEL_PAYMENT_METHOD).getValue();
     var transactionId = generateTransactionId();
 
-    // --- Validations ---
-    var emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailPattern.test(customerEmail)) {
+    // --- Customer Validations (Phase 2 Integration) ---
+    if (!validateCustomerEmail(customerEmail)) {
       SpreadsheetApp.getUi().alert('Please enter a valid email address.');
       scriptProperties.deleteProperty('PROCESSING_INVOICE'); // Clear the flag
       return;
     }
-    if (!customerName || !customerEmail || !timestamp || !paymentMethod) {
+    
+    if (!validateCustomerId(customerId)) {
+      SpreadsheetApp.getUi().alert('Please enter a valid ID number (9 digits for Israeli ID, 6-20 alphanumeric for international ID).');
+      scriptProperties.deleteProperty('PROCESSING_INVOICE'); // Clear the flag
+      return;
+    }
+    
+    if (!customerName || !customerEmail || !customerId || !timestamp || !paymentMethod) {
       SpreadsheetApp.getUi().alert('Please fill in all required fields before processing.');
       scriptProperties.deleteProperty('PROCESSING_INVOICE'); // Clear the flag
       return;
+    }
+    
+    // Check for duplicate customers (optional warning)
+    var duplicateCheck = checkDuplicateCustomer(customerName, customerEmail, customerId);
+    if (duplicateCheck.hasDuplicate) {
+      Logger.log('Customer already exists in database: ' + duplicateCheck.message);
+      // Note: Not blocking processing since this could be a returning customer
     }
     
     var newRowsForInventory = [];
@@ -261,48 +972,54 @@ function processInvoice3() {
 
     // --- Loop through POS sheet rows ---
     for (var i = 7; i <= 30; i++) {
-      // Get friendly names from POS sheet
-      var title = invoiceSheet.getRange(i, 2).getValue();       // Column B
-      var sizeName = invoiceSheet.getRange(i, 3).getValue();    // Column C
-      var packaging = invoiceSheet.getRange(i, 4).getValue();   // Column D
-      var condition = invoiceSheet.getRange(i, 5).getValue();   // Column E
-      var shoes = invoiceSheet.getRange(i, 6).isChecked();      // Column F
-      var cost = invoiceSheet.getRange(i, 7).getValue();        // Column G
-      var listPrice = invoiceSheet.getRange(i, 8).getValue();   // Column H
-      var colorName = invoiceSheet.getRange(i, 9).getValue();   // Column I
-      var fabricName = invoiceSheet.getRange(i, 10).getValue(); // Column J
-      var ageGroupName = invoiceSheet.getRange(i, 11).getValue(); // Column K
-      var necklineName = invoiceSheet.getRange(i, 12).getValue(); // Column L  
-      var targetGenderName = invoiceSheet.getRange(i, 13).getValue(); // Column M
-      var collectionsName = invoiceSheet.getRange(i, 14).getValue(); // Column N
-      var bulkListing = invoiceSheet.getRange(i, 15).isChecked();      // Column O
+      // Get data from POS sheet (NEW STRUCTURE - Phase 1)
+      var brand = invoiceSheet.getRange(i, 2).getValue();        // Column B - NEW Brand field
+      var itemType = invoiceSheet.getRange(i, 3).getValue();     // Column C - NEW Item Type field  
+      var itemDescription = invoiceSheet.getRange(i, 4).getValue(); // Column D - NEW Item Description field
+      var itemNotes = invoiceSheet.getRange(i, 5).getValue();    // Column E - NEW Item Notes field
+      var sizeName = invoiceSheet.getRange(i, 6).getValue();     // Column F - Size (moved)
+      var packaging = invoiceSheet.getRange(i, 7).getValue();    // Column G - Packaging (moved)
+      var condition = invoiceSheet.getRange(i, 8).getValue();    // Column H - Condition (moved)
+      var shoes = invoiceSheet.getRange(i, 9).isChecked();       // Column I - Shoes (moved)
+      var cost = invoiceSheet.getRange(i, 10).getValue();        // Column J - Cost (moved)
+      var listPrice = invoiceSheet.getRange(i, 11).getValue();   // Column K - List Price (moved)
+      var colorName = invoiceSheet.getRange(i, 12).getValue();   // Column L - Color (moved, optional)
+      var collectionsName = invoiceSheet.getRange(i, 13).getValue(); // Column M - Collections (moved)
+      var bulkListing = invoiceSheet.getRange(i, 14).isChecked(); // Column N - Bulk Listing (moved)
+      var aliasFlag = invoiceSheet.getRange(i, 15).isChecked(); // Column O - Alias flag (NEW)
+      
+      // REMOVED FIELDS (Phase 1.4):
+      // - fabricName (Column J) - REMOVED
+      // - ageGroupName (Column K) - REMOVED  
+      // - necklineName (Column L) - REMOVED
+      // - targetGenderName (Column M) - REMOVED
 
-      if (title || sizeName || cost || listPrice) {
-        if (!(title && sizeName && packaging && condition && cost && listPrice)) {
-          SpreadsheetApp.getUi().alert('Please fill all fields for the item in row ' + i);
+      // Check if row has data (updated validation for new structure)
+      if (brand || itemType || itemDescription || sizeName || cost || listPrice) {
+        if (!(brand && itemType && itemDescription && sizeName && packaging && condition && cost && listPrice)) {
+          SpreadsheetApp.getUi().alert('Please fill all required fields for the item in row ' + i + '\nRequired: Brand, Item Type, Item Description, Size, Packaging, Condition, Cost, List Price');
           scriptProperties.deleteProperty('PROCESSING_INVOICE'); // Clear the flag
           return;
         }
 
-        // --- Convert Names to Metafield Data using the appropriate lookup map ---
-        // Use metafield lookup for all product attributes
+        // --- Convert Names to Metafield Data (Phase 1 - Updated Structure) ---
+        // Keep Size as variant + metafield (unchanged)
         var sizeMeta = metafieldNameToMeta[sizeName] || {id: '', type: ''};
+        
+        // NEW: Implement Packaging as variant + metafield (like Size)
+        var packagingMeta = metafieldNameToMeta[packaging] || {id: '', type: ''};
+        
+        // NEW: Implement Condition as variant + metafield (like Size) 
+        var conditionMeta = metafieldNameToMeta[condition] || {id: '', type: ''};
+        
+        // Keep Color as optional metafield (only if specified)
         var colorMeta = metafieldNameToMeta[colorName] || {id: '', type: ''};
-        var fabricMeta = metafieldNameToMeta[fabricName] || {id: '', type: ''};
-        var ageGroupMeta = metafieldNameToMeta[ageGroupName] || {id: '', type: ''};
-        var necklineMeta = metafieldNameToMeta[necklineName] || {id: '', type: ''};
-        // --- Handle Target Gender ID logic ---
-        var targetGenderMeta = {id: '', type: ''};
-        if (targetGenderName && targetGenderName.toLowerCase() === 'female') {
-          // Use the specific female ID from metafields lookup
-          targetGenderMeta = metafieldNameToMeta[targetGenderName] || {id: '', type: ''};
-        } else {
-          // Default: Set comma-separated value for male/unisex/other (even if nothing selected)
-          targetGenderMeta = {
-            id: 'gid://shopify/Metaobject/55768154400,gid://shopify/Metaobject/58871677216,gid://shopify/Metaobject/118005104928',
-            type: 'shopify--collection'
-          };
-        }
+        
+        // REMOVED FIELDS (Phase 1.4):
+        // - fabricMeta - REMOVED
+        // - ageGroupMeta - REMOVED
+        // - necklineMeta - REMOVED  
+        // - targetGenderMeta - REMOVED
         
         // --- Handle Collections from comma-separated dropdown values ---
         var collectionsId = '';
@@ -331,19 +1048,40 @@ function processInvoice3() {
         
         var sku = generateSKU(12);
 
-        // --- Prepare row for Inventory Sheet (with IDs and Types) ---
+        // --- Prepare row for Inventory Sheet (NEW STRUCTURE - Phase 1) ---
         var newInvRow = [
-          customerName, customerEmail, customerPhone, new Date(),
-          title, sizeName, packaging, condition, shoes, paymentMethod, cost, listPrice, sizeName,
-          sizeMeta.id, sizeMeta.type,
-          colorName, colorMeta.id, colorMeta.type,
-          fabricMeta.id, fabricMeta.type,
-          ageGroupMeta.id, ageGroupMeta.type,
-          necklineMeta.id, necklineMeta.type,
-          targetGenderMeta.id, targetGenderMeta.type,
-          collectionsMeta.id, collectionsMeta.type,
-          bulkListing,
-          sku, transactionId, generateItemId(), "no", ""
+          // New column order (Phase 1)
+          brand,                    // COL_INV_BRAND = 1
+          itemType,                 // COL_INV_ITEM_TYPE = 2  
+          itemDescription,          // COL_INV_ITEM_DESC = 3
+          itemNotes,                // COL_INV_ITEM_NOTES = 4
+          customerName,             // COL_INV_CUSTOMER_NAME = 5
+          customerEmail,            // COL_INV_CUSTOMER_EMAIL = 6
+          customerId,               // COL_INV_CUSTOMER_ID = 7 (renamed from phone)
+          new Date(),               // COL_INV_DATE = 8
+          sizeName,                 // COL_INV_SIZE = 9
+          packaging,                // COL_INV_PACKAGING = 10
+          condition,                // COL_INV_CONDITION = 11
+          shoes,                    // COL_INV_SHOES = 12
+          paymentMethod,            // COL_INV_PAYMENT_METHOD = 13
+          cost,                     // COL_INV_COST = 14
+          listPrice,                // COL_INV_LIST_PRICE = 15
+          colorName,                // COL_INV_COLOR_LABEL = 16 (optional)
+          colorMeta.id,             // COL_INV_COLOR_ID = 17 (optional)
+          collectionsMeta.id,       // COL_INV_COLLECTIONS_ID = 18
+          bulkListing,              // COL_INV_BULK_LISTING = 19
+          aliasFlag,                // COL_INV_ALIAS = 20 (from POS input)
+          sku,                      // COL_INV_SKU = 21
+          transactionId,            // COL_INV_TRANSACTION_ID = 22
+          generateItemId(),         // COL_INV_ITEM_ID = 23
+          "no",                     // COL_INV_UPLOADED = 24
+          "",                       // COL_INV_PRINT = 25
+          sizeMeta.id,              // COL_INV_SIZE_ID = 26
+          sizeMeta.type,            // COL_INV_SIZE_TYPE = 27
+          packagingMeta.id,         // COL_INV_PACKAGING_ID = 28 (NEW)
+          packagingMeta.type,       // COL_INV_PACKAGING_TYPE = 29 (NEW)
+          conditionMeta.id,         // COL_INV_CONDITION_ID = 30 (NEW)
+          conditionMeta.type        // COL_INV_CONDITION_TYPE = 31 (NEW)
         ];
         newRowsForInventory.push(newInvRow);
         
@@ -352,14 +1090,36 @@ function processInvoice3() {
           newRowsForBulkListings.push(newInvRow);
         }
         
-        // --- Prepare item for Webhook (with friendly names) ---
+        // --- Prepare item for Webhook (NEW STRUCTURE - Phase 1) ---
         var webhookCollectionName = collectionsName || '';
         
+        // Generate title combining brand + item type + item description
+        var title = '';
+        if (brand) title += brand;
+        if (itemType) title += (title ? ' ' + itemType : itemType);
+        if (itemDescription) title += (title ? ' ' + itemDescription : itemDescription);
+        
+        // Fallback to just itemDescription if combination is empty
+        if (!title) title = itemDescription || 'Item';
+        
         var webhookItem = {
-          "name": title, "size": sizeName, "price": `${listPrice}`,
-          "barcode": sku, "condition": condition, "color": colorName,
-          "fabric": fabricName, "age_group": ageGroupName, "neckline": necklineName,
-          "target_gender": targetGenderName, "packaging": packaging, "collection": webhookCollectionName
+          "name": title,                // Combined title: brand + item type + item description
+          "brand": brand,               // NEW - Brand field
+          "item_type": itemType,        // NEW - Item Type field  
+          "item_desc": itemDescription, // NEW - Item Description field
+          "item_notes": itemNotes,      // NEW - Item Notes field
+          "size": sizeName, 
+          "price": `${listPrice}`,
+          "barcode": sku, 
+          "condition": condition, 
+          "packaging": packaging,
+          "color": colorName,           // Optional - keep if specified
+          "collection": webhookCollectionName
+          // REMOVED FIELDS (Phase 1.4):
+          // - "fabric": fabricName - REMOVED
+          // - "age_group": ageGroupName - REMOVED
+          // - "neckline": necklineName - REMOVED
+          // - "target_gender": targetGenderName - REMOVED
         };
         itemsForWebhook.push(webhookItem);
 
@@ -400,9 +1160,18 @@ function processInvoice3() {
         var firstEmptyBulkRow = findFirstEmptyNameRow(bulkSheet);
         bulkSheet.getRange(firstEmptyBulkRow, 1, newRowsForBulkListings.length, newRowsForBulkListings[0].length).setValues(newRowsForBulkListings);
       }
+      
+      // --- Update Customer Database (Phase 2 Integration) ---
+      try {
+        updateCustomerDatabase(customerName, customerEmail, customerId);
+        Logger.log('Customer database updated for: ' + customerName);
+      } catch (customerError) {
+        Logger.log('Error updating customer database: ' + customerError.toString());
+        // Don't fail the entire process if customer update fails
+      }
     
-      // Clear POS sheet for next transaction
-      invoiceSheet.getRange('B7:O40').clearContent(); // Clear B to O (including bulk listing col)
+      // Clear POS sheet for next transaction (NEW STRUCTURE - Phase 1)
+      invoiceSheet.getRange('B7:O40').clearContent(); // Clear B to O (including alias flag column)
       invoiceSheet.getRange('B1:B4').clearContent();
       invoiceSheet.getRange(CEL_PAYMENT_METHOD).clearContent();
     }
@@ -452,13 +1221,13 @@ function printOnDemand() {
     var shouldPrint = row[COL_INV_PRINT - 1]; // Checkbox in the 'print' column
     
     if (shouldPrint === true) {
-      // --- Get friendly names for webhook payload ---
-      var sizeName = row[COL_INV_SIZE_LABEL - 1] || ''; // Direct read from inventory
-      var colorName = row[COL_INV_COLOR_LABEL - 1] || ''; // Direct read from inventory
-      var fabricName = metafieldIdToName[row[COL_INV_FABRIC_ID - 1]] || '';
-      var ageGroupName = metafieldIdToName[row[COL_INV_AGE_GROUP_ID - 1]] || '';
-      var necklineName = metafieldIdToName[row[COL_INV_NECKLINE_ID - 1]] || '';
-      var targetGenderName = metafieldIdToName[row[COL_INV_TARGET_GENDER_ID - 1]] || '';
+      // --- Get data for webhook payload (NEW STRUCTURE - Phase 1) ---
+      var brand = row[COL_INV_BRAND - 1] || '';               // NEW
+      var itemType = row[COL_INV_ITEM_TYPE - 1] || '';        // NEW
+      var itemDescription = row[COL_INV_ITEM_DESC - 1] || ''; // NEW
+      var itemNotes = row[COL_INV_ITEM_NOTES - 1] || '';      // NEW
+      var sizeName = row[COL_INV_SIZE - 1] || '';             // Direct read from inventory
+      var colorName = row[COL_INV_COLOR_LABEL - 1] || '';     // Direct read from inventory (optional)
       
       // Handle collections - convert comma-separated IDs back to names
       var collectionsId = row[COL_INV_COLLECTIONS_ID - 1] || '';
@@ -476,19 +1245,33 @@ function printOnDemand() {
         collectionsName = collectionNames.join(',');
       }
 
+      // Generate title combining brand + item type + item description
+      var title = '';
+      if (brand) title += brand;
+      if (itemType) title += (title ? ' ' + itemType : itemType);
+      if (itemDescription) title += (title ? ' ' + itemDescription : itemDescription);
+      
+      // Fallback to just itemDescription if combination is empty
+      if (!title) title = itemDescription || 'Item';
+
       var item = {
-        "name": row[COL_INV_TITLE - 1],
+        "name": title,                                        // Combined title: brand + item type + item description
+        "brand": brand,                                       // NEW - Brand field
+        "item_type": itemType,                                // NEW - Item Type field
+        "item_desc": itemDescription,                         // NEW - Item Description field
+        "item_notes": itemNotes,                              // NEW - Item Notes field
         "price": `${row[COL_INV_LIST_PRICE - 1]}`,
         "barcode": `${row[COL_INV_SKU - 1]}`,
         "condition": `${row[COL_INV_CONDITION - 1]}`,
         "packaging": `${row[COL_INV_PACKAGING - 1]}`,
         "size": sizeName,
-        "color": colorName,
-        "fabric": fabricName,
-        "age_group": ageGroupName,
-        "neckline": necklineName,
-        "target_gender": targetGenderName,
+        "color": colorName,                                   // Optional - keep if specified
         "collection": collectionsName
+        // REMOVED FIELDS (Phase 1.4):
+        // - "fabric": fabricName - REMOVED
+        // - "age_group": ageGroupName - REMOVED
+        // - "neckline": necklineName - REMOVED
+        // - "target_gender": targetGenderName - REMOVED
       };
 
       itemsForWebhook.push(item);

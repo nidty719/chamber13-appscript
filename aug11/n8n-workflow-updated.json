@@ -1,0 +1,656 @@
+{
+  "meta": {
+    "instanceId": "c5a38ffe8e25de50040ceaef5b5bba1f0ac1c3c4d1d9c7b85c88b8e51a6ac0a7"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": "your-google-sheets-document-id",
+        "sheetName": "Inventory",
+        "columnToMatchOn": "SKU",
+        "fieldsUi": {
+          "fieldValues": []
+        },
+        "options": {}
+      },
+      "id": "sheets-trigger",
+      "name": "Google Sheets Trigger",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "",
+      "credentials": {
+        "googleSheetsApi": {
+          "id": "your-google-sheets-credential-id",
+          "name": "Google Sheets API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Customer Lookup and Processing Node\n// Phase 3.4: Customer Processing Updates\n\nconst items = $input.all();\nconst processedItems = [];\n\nfor (const item of items) {\n  const data = item.json;\n  \n  // Extract customer data from new column structure\n  const customerName = data['Customer Name'] || '';\n  const customerEmail = data['Customer Email'] || '';\n  const customerId = data['Customer ID'] || ''; // Changed from phone\n  \n  // Enhanced customer validation\n  function validateCustomerId(id) {\n    if (!id) return false;\n    \n    // Israeli ID format (9 digits)\n    if (/^\\d{9}$/.test(id)) return true;\n    \n    // International ID format (alphanumeric, 6-20 characters)\n    if (/^[A-Za-z0-9]{6,20}$/.test(id)) return true;\n    \n    // Legacy phone number format (backward compatibility)\n    if (/^\\+?[\\d\\-\\(\\)\\s]{10,15}$/.test(id)) return true;\n    \n    return false;\n  }\n  \n  function validateEmail(email) {\n    const emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n    return emailPattern.test(email.trim());\n  }\n  \n  // Customer validation\n  const validations = {\n    hasValidId: validateCustomerId(customerId),\n    hasValidEmail: validateEmail(customerEmail),\n    hasName: customerName.trim().length > 0\n  };\n  \n  // Enhanced fuzzy matching for customer names\n  function fuzzyMatch(str1, str2, threshold = 0.8) {\n    if (!str1 || !str2) return false;\n    \n    const s1 = str1.toLowerCase().replace(/[^a-z0-9]/g, '');\n    const s2 = str2.toLowerCase().replace(/[^a-z0-9]/g, '');\n    \n    if (s1 === s2) return true;\n    \n    // Levenshtein distance calculation\n    const matrix = [];\n    for (let i = 0; i <= s2.length; i++) {\n      matrix[i] = [i];\n    }\n    for (let j = 0; j <= s1.length; j++) {\n      matrix[0][j] = j;\n    }\n    for (let i = 1; i <= s2.length; i++) {\n      for (let j = 1; j <= s1.length; j++) {\n        if (s2.charAt(i - 1) === s1.charAt(j - 1)) {\n          matrix[i][j] = matrix[i - 1][j - 1];\n        } else {\n          matrix[i][j] = Math.min(\n            matrix[i - 1][j - 1] + 1,\n            matrix[i][j - 1] + 1,\n            matrix[i - 1][j] + 1\n          );\n        }\n      }\n    }\n    \n    const distance = matrix[s2.length][s1.length];\n    const similarity = 1 - distance / Math.max(s1.length, s2.length);\n    return similarity >= threshold;\n  }\n  \n  // Process item with enhanced customer data\n  const processedItem = {\n    ...data,\n    customerData: {\n      name: customerName,\n      email: customerEmail,\n      id: customerId,\n      validations: validations\n    },\n    fuzzyMatch: fuzzyMatch,\n    // Add timestamp for processing\n    processedAt: new Date().toISOString()\n  };\n  \n  processedItems.push(processedItem);\n}\n\nreturn processedItems;"
+      },
+      "id": "customer-lookup",
+      "name": "Customer Lookup & Processing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Transaction Processing Node for QuickBooks\n// Phase 3.2: Update Code node for Transaction Processing\n\nconst items = $input.all();\nconst transactions = [];\n\nfor (const item of items) {\n  const data = item.json;\n  \n  // Extract new fields from updated structure\n  const brand = data['Brand'] || '';\n  const itemType = data['Item Type'] || '';\n  const itemDescription = data['Item Description'] || '';\n  const itemNotes = data['Item Notes'] || '';\n  const size = data['Size'] || '';\n  const packaging = data['Packaging'] || '';\n  const condition = data['Condition'] || '';\n  const paymentMethod = data['Payment Method'] || '';\n  const sku = data['SKU'] || '';\n  const transactionId = data['Transaction ID'] || '';\n  const cost = data['Cost'] || 0;\n  const customerId = data['Customer ID'] || ''; // Changed from phone\n  \n  // Create enhanced line item description with new fields\n  const lineItemDescription = [\n    brand ? `Brand: ${brand}` : '',\n    itemType ? `Type: ${itemType}` : '',\n    itemDescription ? `Item: ${itemDescription}` : '',\n    itemNotes ? `Notes: ${itemNotes}` : '',\n    size ? `Size: ${size}` : '',\n    packaging ? `Packaging: ${packaging}` : '',\n    condition ? `Condition: ${condition}` : '',\n    paymentMethod ? `Payment Method: ${paymentMethod}` : '',\n    sku ? `SKU: ${sku}` : '',\n    transactionId ? `Transaction ID: ${transactionId}` : ''\n  ].filter(item => item !== '').join(', ');\n  \n  // Create QuickBooks transaction object\n  const transaction = {\n    \"Line\": [{\n      \"DetailType\": \"AccountBasedExpenseLineDetail\",\n      \"Amount\": cost,\n      \"Description\": lineItemDescription,\n      \"AccountBasedExpenseLineDetail\": {\n        \"AccountRef\": { \"value\": \"153\" }\n      }\n    }],\n    \"AccountRef\": { \"value\": \"33\" },\n    \"PaymentMethodRef\": { \"value\": \"1\" },\n    \"EntityRef\": {\n      \"value\": customerId, // Using customer ID instead of phone\n      \"type\": \"Customer\"\n    },\n    \"TotalAmt\": cost,\n    \"TxnDate\": new Date().toISOString().split('T')[0],\n    \"PrivateNote\": `Processed item: ${brand} ${itemType} ${itemDescription}`,\n    \"DocNumber\": transactionId\n  };\n  \n  transactions.push({\n    json: transaction,\n    originalData: data\n  });\n}\n\nreturn transactions;"
+      },
+      "id": "transaction-processing",
+      "name": "QuickBooks Transaction Processing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Shopify Product Creation Updates with Enhanced Metafields\n// Phase 3.3: Shopify Product Creation Updates with Metafield IDs and Types\n\nconst items = $input.all();\nconst products = [];\n\nfor (const item of items) {\n  const data = item.json.originalData;\n  \n  // Extract fields from new structure\n  const brand = data['Brand'] || '';\n  const itemType = data['Item Type'] || '';\n  const itemDescription = data['Item Description'] || '';\n  const itemNotes = data['Item Notes'] || '';\n  const size = data['Size'] || '';\n  const packaging = data['Packaging'] || '';\n  const condition = data['Condition'] || '';\n  const cost = data['Cost'] || 0;\n  const listPrice = data['List Price'] || 0;\n  const sku = data['SKU'] || '';\n  const colorLabel = data['Color Label'] || '';\n  const alias = data['Alias'] || false;\n  \n  // Extract metafield IDs and types from columns 28-31\n  const packagingId = data['Packaging ID'] || ''; // COL 28\n  const packagingType = data['Packaging Type'] || ''; // COL 29\n  const conditionId = data['Condition ID'] || ''; // COL 30\n  const conditionType = data['Condition Type'] || ''; // COL 31\n  \n  // Skip Shopify upload for archived items\n  if (alias === true) {\n    console.log(`Skipping Shopify upload for archived item: ${sku}`);\n    continue;\n  }\n  \n  // Generate enhanced title: Brand + Item Type + Item Description\n  let title = '';\n  if (brand) title += brand;\n  if (itemType) title += (title ? ' ' + itemType : itemType);\n  if (itemDescription) title += (title ? ' ' + itemDescription : itemDescription);\n  \n  // Fallback if title is empty\n  if (!title) title = itemDescription || 'Item';\n  \n  // Create variants with packaging and condition as variant options\n  const variants = [{\n    \"sku\": sku,\n    \"price\": listPrice.toString(),\n    \"compare_at_price\": (listPrice * 1.2).toString(), // 20% markup for compare price\n    \"inventory_quantity\": 1,\n    \"inventory_management\": \"shopify\",\n    \"inventory_policy\": \"deny\",\n    \"option1\": size,        // Size as first variant\n    \"option2\": packaging,   // Packaging as second variant\n    \"option3\": condition,   // Condition as third variant\n    \"weight\": 1,\n    \"weight_unit\": \"kg\",\n    \"requires_shipping\": true\n  }];\n  \n  // Create product options\n  const options = [\n    {\n      \"name\": \"Size\",\n      \"values\": [size]\n    },\n    {\n      \"name\": \"Packaging\", // New variant option\n      \"values\": [packaging]\n    },\n    {\n      \"name\": \"Condition\", // New variant option\n      \"values\": [condition]\n    }\n  ];\n  \n  // Enhanced product description\n  const description = [\n    itemNotes ? `Notes: ${itemNotes}` : '',\n    brand ? `Brand: ${brand}` : '',\n    itemType ? `Type: ${itemType}` : '',\n    size ? `Size: ${size}` : '',\n    packaging ? `Packaging: ${packaging}` : '',\n    condition ? `Condition: ${condition}` : '',\n    colorLabel ? `Color: ${colorLabel}` : ''\n  ].filter(item => item !== '').join('\\n');\n  \n  // Create metafields for enhanced data storage with proper IDs and types\n  const metafields = [\n    {\n      \"namespace\": \"custom\",\n      \"key\": \"brand\",\n      \"value\": brand,\n      \"type\": \"single_line_text_field\"\n    },\n    {\n      \"namespace\": \"custom\",\n      \"key\": \"item_type\",\n      \"value\": itemType,\n      \"type\": \"single_line_text_field\"\n    },\n    {\n      \"namespace\": \"custom\",\n      \"key\": \"item_description\",\n      \"value\": itemDescription,\n      \"type\": \"single_line_text_field\"\n    },\n    {\n      \"namespace\": \"custom\",\n      \"key\": \"item_notes\",\n      \"value\": itemNotes,\n      \"type\": \"multi_line_text_field\"\n    },\n    {\n      \"namespace\": \"custom\",\n      \"key\": \"packaging\",\n      \"value\": packaging,\n      \"type\": packagingType || \"single_line_text_field\"\n    },\n    {\n      \"namespace\": \"custom\",\n      \"key\": \"condition\",\n      \"value\": condition,\n      \"type\": conditionType || \"single_line_text_field\"\n    },\n    {\n      \"namespace\": \"custom\",\n      \"key\": \"original_cost\",\n      \"value\": cost.toString(),\n      \"type\": \"number_decimal\"\n    }\n  ].filter(metafield => metafield.value); // Only include metafields with values\n  \n  // Add IDs to metafields if provided\n  if (packagingId) {\n    const packagingField = metafields.find(m => m.key === 'packaging');\n    if (packagingField) packagingField.id = packagingId;\n  }\n  if (conditionId) {\n    const conditionField = metafields.find(m => m.key === 'condition');\n    if (conditionField) conditionField.id = conditionId;\n  }\n  \n  // Create Shopify product object\n  const product = {\n    \"product\": {\n      \"title\": title,\n      \"body_html\": description,\n      \"vendor\": brand, // Map brand to vendor field\n      \"product_type\": itemType, // Map item type to product type\n      \"status\": \"active\",\n      \"published\": true,\n      \"variants\": variants,\n      \"options\": options,\n      \"metafields\": metafields,\n      \"tags\": [brand, itemType, condition, packaging].filter(tag => tag).join(', ')\n    }\n  };\n  \n  products.push({\n    json: product,\n    originalData: data,\n    metafieldData: {\n      packagingId: packagingId,\n      packagingType: packagingType,\n      conditionId: conditionId,\n      conditionType: conditionType\n    }\n  });\n}\n\nreturn products;"
+      },
+      "id": "shopify-product-creation",
+      "name": "Shopify Product Creation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": "your-google-sheets-document-id",
+        "sheetName": "MetaFields",
+        "options": {}
+      },
+      "id": "fetch-metafield-definitions",
+      "name": "Fetch MetaField Definitions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1120,
+        200
+      ],
+      "credentials": {
+        "googleSheetsApi": {
+          "id": "your-google-sheets-credential-id",
+          "name": "Google Sheets API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Update Product Metafields Node\n// Enhanced metafield updates for packaging and condition with proper IDs and types\n\nconst items = $input.all();\nconst results = [];\n\n// Group items by type (product data vs metafield definitions)\nconst productItems = [];\nconst metafieldDefinitions = {};\n\nfor (const item of items) {\n  if (item.json.product) {\n    // This is product data from Shopify Product Creation\n    productItems.push(item);\n  } else if (item.json['Field Name'] || item.json['Metafield Name']) {\n    // This is metafield definition data from MetaFields sheet\n    const fieldName = item.json['Field Name'] || item.json['Metafield Name'];\n    const fieldId = item.json['Field ID'] || item.json['Metafield ID'];\n    const fieldType = item.json['Field Type'] || item.json['Metafield Type'];\n    \n    metafieldDefinitions[fieldName.toLowerCase()] = {\n      id: fieldId,\n      type: fieldType\n    };\n  }\n}\n\nfor (const item of productItems) {\n  const productData = item.json;\n  const originalData = productData.originalData;\n  const metafieldData = productData.metafieldData || {};\n  \n  // Get metafield definitions for packaging and condition\n  const packagingDef = metafieldDefinitions['packaging'] || {};\n  const conditionDef = metafieldDefinitions['condition'] || {};\n  \n  // Create metafield updates for the created product\n  const metafieldUpdates = [];\n  \n  // Add packaging metafield update if we have the data\n  if (originalData['Packaging']) {\n    metafieldUpdates.push({\n      \"namespace\": \"custom\",\n      \"key\": \"packaging\",\n      \"value\": originalData['Packaging'],\n      \"type\": metafieldData.packagingType || packagingDef.type || \"single_line_text_field\",\n      \"id\": metafieldData.packagingId || packagingDef.id || undefined\n    });\n  }\n  \n  // Add condition metafield update if we have the data\n  if (originalData['Condition']) {\n    metafieldUpdates.push({\n      \"namespace\": \"custom\",\n      \"key\": \"condition\",\n      \"value\": originalData['Condition'],\n      \"type\": metafieldData.conditionType || conditionDef.type || \"single_line_text_field\",\n      \"id\": metafieldData.conditionId || conditionDef.id || undefined\n    });\n  }\n  \n  // Create the result with enhanced metafield information\n  results.push({\n    json: {\n      ...productData,\n      metafieldUpdates: metafieldUpdates,\n      enhancedMetafields: {\n        packaging: {\n          value: originalData['Packaging'],\n          id: metafieldData.packagingId || packagingDef.id,\n          type: metafieldData.packagingType || packagingDef.type\n        },\n        condition: {\n          value: originalData['Condition'],\n          id: metafieldData.conditionId || conditionDef.id,\n          type: metafieldData.conditionType || conditionDef.type\n        }\n      }\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "update-product-metafields",
+      "name": "Update Product Metafields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "headerAuth",
+        "requestMethod": "POST",
+        "url": "https://your-store.myshopify.com/admin/api/2023-10/products/{{ $json.product.id }}/metafields.json",
+        "jsonParameters": true,
+        "bodyParametersJson": "={{ { \"metafield\": $json.metafieldUpdates[0] } }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "shopify-metafield-update",
+      "name": "Shopify API - Update Metafields",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1560,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "your-shopify-credential-id",
+          "name": "Shopify API Headers"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Archive Processing Node\n// Phase 3.5: Archive Processing\n\nconst items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  const data = item.json;\n  \n  // Check if item is marked for archiving\n  const alias = data['Alias'] || false;\n  const sku = data['SKU'] || '';\n  const brand = data['Brand'] || '';\n  const itemType = data['Item Type'] || '';\n  const itemDescription = data['Item Description'] || '';\n  \n  if (alias === true) {\n    // Process item for archiving\n    const archiveItem = {\n      action: 'archive',\n      sku: sku,\n      title: [brand, itemType, itemDescription].filter(part => part).join(' '),\n      archiveDate: new Date().toISOString(),\n      reason: 'Marked as alias in inventory system',\n      originalData: data,\n      shopifyActions: {\n        setStatus: 'archived',\n        removeFromSale: true\n      },\n      sheetActions: {\n        moveToArchive: true,\n        removeFromInventory: true,\n        skipShopifyUpload: true\n      }\n    };\n    \n    results.push({\n      json: archiveItem\n    });\n  } else {\n    // Regular item processing\n    results.push({\n      json: {\n        action: 'process_normally',\n        originalData: data\n      }\n    });\n  }\n}\n\nreturn results;"
+      },
+      "id": "archive-processing",
+      "name": "Process Alias Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2Api",
+        "requestMethod": "POST",
+        "url": "https://sandbox-quickbooks.api.intuit.com/v3/company/your-company-id/purchase",
+        "jsonParameters": true,
+        "bodyParametersJson": "={{ $json }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "quickbooks-api",
+      "name": "QuickBooks API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        900,
+        180
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "your-quickbooks-credential-id",
+          "name": "QuickBooks OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "headerAuth",
+        "requestMethod": "POST",
+        "url": "https://your-store.myshopify.com/admin/api/2023-10/products.json",
+        "jsonParameters": true,
+        "bodyParametersJson": "={{ $json }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "shopify-api",
+      "name": "Shopify API - Create Product",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1120,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "your-shopify-credential-id",
+          "name": "Shopify API Headers"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "headerAuth",
+        "requestMethod": "PUT",
+        "url": "https://your-store.myshopify.com/admin/api/2023-10/products/{{ $json.productId }}.json",
+        "jsonParameters": true,
+        "bodyParametersJson": "={{ { \"product\": { \"id\": $json.productId, \"status\": \"archived\" } } }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "shopify-archive",
+      "name": "Shopify API - Archive Product",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        680,
+        500
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "your-shopify-credential-id",
+          "name": "Shopify API Headers"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": "your-google-sheets-document-id",
+        "sheetName": "Archived Items",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldName": "Brand",
+              "fieldValue": "={{ $json.originalData.Brand }}"
+            },
+            {
+              "fieldName": "Item Type",
+              "fieldValue": "={{ $json.originalData['Item Type'] }}"
+            },
+            {
+              "fieldName": "Item Description",
+              "fieldValue": "={{ $json.originalData['Item Description'] }}"
+            },
+            {
+              "fieldName": "Archive Date",
+              "fieldValue": "={{ $json.archiveDate }}"
+            },
+            {
+              "fieldName": "Archive Reason",
+              "fieldValue": "={{ $json.reason }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "archive-sheet",
+      "name": "Move to Archive Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        900,
+        500
+      ],
+      "credentials": {
+        "googleSheetsApi": {
+          "id": "your-google-sheets-credential-id",
+          "name": "Google Sheets API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "alias-check",
+              "leftValue": "={{ $json.Alias }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equal"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "alias-condition",
+      "name": "Check Alias Flag",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Customer Database Lookup with Fuzzy Matching\n// Enhanced customer processing with ID-based lookup\n\nconst items = $input.all();\nconst results = [];\n\n// Mock customer database - in real implementation, this would query Google Sheets or external DB\nconst customerDatabase = {\n  byId: {},\n  byEmail: {},\n  byName: {}\n};\n\nfor (const item of items) {\n  const data = item.json;\n  const customerData = data.customerData;\n  \n  if (!customerData) {\n    results.push({\n      json: {\n        ...data,\n        customerLookupResult: {\n          found: false,\n          method: 'none',\n          action: 'create_new'\n        }\n      }\n    });\n    continue;\n  }\n  \n  let customerFound = null;\n  let lookupMethod = 'none';\n  \n  // Primary lookup by ID number\n  if (customerData.id && customerData.validations.hasValidId) {\n    customerFound = customerDatabase.byId[customerData.id];\n    if (customerFound) {\n      lookupMethod = 'id';\n    }\n  }\n  \n  // Fallback to email lookup\n  if (!customerFound && customerData.email && customerData.validations.hasValidEmail) {\n    customerFound = customerDatabase.byEmail[customerData.email.toLowerCase()];\n    if (customerFound) {\n      lookupMethod = 'email';\n    }\n  }\n  \n  // Fuzzy matching for names as last resort\n  if (!customerFound && customerData.name) {\n    for (const [existingName, customer] of Object.entries(customerDatabase.byName)) {\n      if (data.fuzzyMatch(customerData.name, existingName, 0.85)) {\n        customerFound = customer;\n        lookupMethod = 'fuzzy_name';\n        break;\n      }\n    }\n  }\n  \n  const lookupResult = {\n    found: !!customerFound,\n    method: lookupMethod,\n    customer: customerFound || null,\n    action: customerFound ? 'update_existing' : 'create_new',\n    confidence: lookupMethod === 'id' ? 1.0 : \n               lookupMethod === 'email' ? 0.95 :\n               lookupMethod === 'fuzzy_name' ? 0.85 : 0.0\n  };\n  \n  results.push({\n    json: {\n      ...data,\n      customerLookupResult: lookupResult\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "customer-database-lookup",
+      "name": "Customer Database Lookup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "customer-exists",
+              "leftValue": "={{ $json.customerLookupResult.found }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equal"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "customer-exists-condition",
+      "name": "Customer Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": "your-google-sheets-document-id",
+        "sheetName": "Customers",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldName": "Customer Name",
+              "fieldValue": "={{ $json.customerData.name }}"
+            },
+            {
+              "fieldName": "Email",
+              "fieldValue": "={{ $json.customerData.email }}"
+            },
+            {
+              "fieldName": "ID Number",
+              "fieldValue": "={{ $json.customerData.id }}"
+            },
+            {
+              "fieldName": "Date Added",
+              "fieldValue": "={{ $now }}"
+            },
+            {
+              "fieldName": "Last Transaction",
+              "fieldValue": "={{ $now }}"
+            },
+            {
+              "fieldName": "Total Purchases",
+              "fieldValue": "1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "create-customer",
+      "name": "Create New Customer",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        900,
+        80
+      ],
+      "credentials": {
+        "googleSheetsApi": {
+          "id": "your-google-sheets-credential-id",
+          "name": "Google Sheets API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": "your-google-sheets-document-id",
+        "sheetName": "Customers",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldName": "Last Transaction",
+              "fieldValue": "={{ $now }}"
+            },
+            {
+              "fieldName": "Total Purchases",
+              "fieldValue": "={{ $json.customerLookupResult.customer.totalPurchases + 1 }}"
+            }
+          ]
+        },
+        "options": {
+          "lookupColumn": "ID Number",
+          "lookupValue": "={{ $json.customerData.id }}"
+        }
+      },
+      "id": "update-customer",
+      "name": "Update Existing Customer",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        900,
+        280
+      ],
+      "credentials": {
+        "googleSheetsApi": {
+          "id": "your-google-sheets-credential-id",
+          "name": "Google Sheets API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Customer Lookup & Processing",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch MetaField Definitions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Lookup & Processing": {
+      "main": [
+        [
+          {
+            "node": "Customer Database Lookup",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Process Alias Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Database Lookup": {
+      "main": [
+        [
+          {
+            "node": "Customer Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Exists?": {
+      "main": [
+        [
+          {
+            "node": "Update Existing Customer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create New Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create New Customer": {
+      "main": [
+        [
+          {
+            "node": "QuickBooks Transaction Processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Existing Customer": {
+      "main": [
+        [
+          {
+            "node": "QuickBooks Transaction Processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QuickBooks Transaction Processing": {
+      "main": [
+        [
+          {
+            "node": "QuickBooks API",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check Alias Flag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Alias Flag": {
+      "main": [
+        [
+          {
+            "node": "Shopify API - Archive Product",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Shopify Product Creation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shopify Product Creation": {
+      "main": [
+        [
+          {
+            "node": "Shopify API - Create Product",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Update Product Metafields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch MetaField Definitions": {
+      "main": [
+        [
+          {
+            "node": "Update Product Metafields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Product Metafields": {
+      "main": [
+        [
+          {
+            "node": "Shopify API - Update Metafields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Alias Items": {
+      "main": [
+        [
+          {
+            "node": "Shopify API - Archive Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shopify API - Archive Product": {
+      "main": [
+        [
+          {
+            "node": "Move to Archive Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-08-11T00:00:00.000Z",
+      "updatedAt": "2024-08-11T00:00:00.000Z",
+      "id": "chamber13-integration",
+      "name": "Chamber13 Integration"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2024-08-11T00:00:00.000Z",
+  "versionId": "phase3-updated"
+}
