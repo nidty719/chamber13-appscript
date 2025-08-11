@@ -1,0 +1,1549 @@
+{
+  "name": "Kopel Thirftshop inventory - v5.3live",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1c4vxBb1SOqdIZDqZxg7RR-6tigVzB0XkmRNj7I-58jI/edit?gid=1252571214#gid=1252571214",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1252571214,
+          "mode": "list",
+          "cachedResultName": "Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1c4vxBb1SOqdIZDqZxg7RR-6tigVzB0XkmRNj7I-58jI/edit#gid=1252571214"
+        },
+        "options": {}
+      },
+      "id": "6d4b60cb-00dd-49d9-881e-949f43060ae5",
+      "name": "Google Sheets Trigger",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        688
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "xKEylDWMmfkiozKA",
+          "name": "n8n sheets ddws trigger"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "vendor",
+        "operation": "getAll",
+        "filters": {
+          "query": "=WHERE DisplayName = '{{ $('Code').item.json.Name.replace(/'/g,\"%\"); }}'"
+        }
+      },
+      "id": "59fe72e5-964d-4667-affe-40d807aaf5cc",
+      "name": "Check for vendor",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [
+        2864,
+        608
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "11",
+          "name": "Avraham Thirft Store - QB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.Id }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "f0248805-0888-4318-8f10-939a520f340a",
+      "name": "IF Exist",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        3088,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "vendor",
+        "operation": "create",
+        "displayName": "={{ $('Code').item.json.Name.replace(/'/g,\"%\"); }}",
+        "additionalFields": {
+          "PrimaryEmailAddr": "={{ $('Code').item.json.Email ? $('Code').item.json.Email : null }}",
+          "PrimaryPhone": "={{ $('Code').item.json.Phone ? $('Code').item.json.Phone : null }}"
+        }
+      },
+      "id": "105830d5-464e-4ea9-8ead-7702e64d6cb3",
+      "name": "QuickBooks Online1",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [
+        3520,
+        688
+      ],
+      "alwaysOutputData": false,
+      "retryOnFail": false,
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "11",
+          "name": "Avraham Thirft Store - QB"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "let aggregatedData = {};\n\nfor (let itemList of items) {\nfor (let item of itemList.json['items']) {\nlet transactionId = item['Transaction ID'];\nlet customerName = item['Name'];\nlet email = item['Email'];\nlet phone = item['Phone'];\n\nlet lineItem = {\n  \"DetailType\": \"AccountBasedExpenseLineDetail\",\n  \"Amount\": item['Cost'],\n  \"Description\": `Brand: ${item['Brand']}, ` +\n        `Size: ${item['Size']}, ` +\n        `Condition: ${item['Condition']}, ` +\n        `Payment Method: ${item['Payment Method']}, ` +\n        `SKU: ${item['SKU']}, ` +\n        `Transaction ID: ${item['Transaction ID']}`,\n  \"AccountBasedExpenseLineDetail\": {\n    \"AccountRef\": { \"value\": \"153\" }\n  }\n};\n\nif (!aggregatedData[transactionId]) {\n  aggregatedData[transactionId] = {\n    'Name': customerName,\n    \"Email\":email,\n    \"Phone\":phone,\n    'Line': [lineItem]\n  };\n} else {\n  aggregatedData[transactionId]['Line'].push(lineItem);\n}\n}\n}\n\nreturn Object.values(aggregatedData).map((transaction) => {\nreturn { json: transaction };\n});"
+      },
+      "id": "6827a986-aad4-481d-bdab-98cdb9a6e127",
+      "name": "Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        2432,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Shopify FLow\nthis deals with shopify",
+        "height": 195.16049382716048,
+        "width": 396.2688614540467
+      },
+      "id": "304d3ddd-8c70-45f9-972e-6bfc5ef80022",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5440,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Quickbooks flow\n* checks if already customer or new customer",
+        "height": 871,
+        "width": 1387
+      },
+      "id": "d5fc4fda-10ca-484f-aa58-c9d44d936691",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2544,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "aggregateItems",
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "Line"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "25828743-8792-4a64-bed4-e1b355ddac88",
+      "name": "Item Lists2",
+      "type": "n8n-nodes-base.itemLists",
+      "typeVersion": 2.1,
+      "position": [
+        2640,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://quickbooks.api.intuit.com/v3/company/9130356894763666/bill?minorversion=65",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"Line\": {{ JSON.stringify($('Code').item.json.Line) }},\n  \"VendorRef\": {\n    \"value\": {{ $('IF Exist').item.json[\"Id\"] }}\n  }\n}\n",
+        "options": {}
+      },
+      "id": "5efe9d10-35dc-4cbc-a6c4-1977befb3e40",
+      "name": "create bill",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        3968,
+        512
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "11",
+          "name": "Avraham Thirft Store - QB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let listsByTransactionID = {};\n// Group items by transaction ID\nfor(let item of items) { \n    let transactionID = item.json['Transaction ID'];\n    if(!listsByTransactionID[transactionID]) { \n        listsByTransactionID[transactionID] = []; \n    }\n    let flatItem = {};\n    for(let key in item.json) { \n        if (key !== 'Transaction ID') { \n            flatItem[key] = item.json[key]; \n        } \n    }\n    listsByTransactionID[transactionID].push(flatItem); \n}\n// Convert groups to output format \nlet output = Object.entries(listsByTransactionID).map(([transactionID, list]) => { \n    return { json: { transactionID: transactionID, items: list } }; \n});\nreturn output;\n"
+      },
+      "id": "72b2d5dc-3dfc-4249-99a0-a4b25d06731d",
+      "name": "separate invoices",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "2d8e7401-f190-4273-906c-3dd44b1a1ba4",
+      "name": "Split In Batches1",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 2,
+      "position": [
+        1984,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "let items = $input.all().filter(item => item.json.uploaded === \"no\");\nreturn items;\n"
+      },
+      "id": "a8627865-8f0e-42ce-8b59-cd43a7f46910",
+      "name": "Filter non uploaded",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        1552,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "name",
+              "value": "={{ $json.name }}"
+            },
+            {
+              "name": "items",
+              "value": "={{ $json.items }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dae110bd-ff74-42be-aa12-104813aec431",
+      "name": "set for split in batches 1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        2208,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      },
+      "id": "fc91697e-df39-46d9-b671-f7dfe2e17584",
+      "name": "Item Lists",
+      "type": "n8n-nodes-base.itemLists",
+      "typeVersion": 2.1,
+      "position": [
+        4624,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "=transactionId",
+              "value": "={{ $('set for split in batches 1').item.json.transactionID }}"
+            },
+            {
+              "name": "items",
+              "value": "={{ $('set for split in batches 1').item.json.items }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f08044b8-519e-4b2e-9f63-277d12a61db2",
+      "name": "Set",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1c4vxBb1SOqdIZDqZxg7RR-6tigVzB0XkmRNj7I-58jI/edit?gid=1252571214#gid=1252571214",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1252571214,
+          "mode": "list",
+          "cachedResultName": "Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1c4vxBb1SOqdIZDqZxg7RR-6tigVzB0XkmRNj7I-58jI/edit#gid=1252571214"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Item ID": "={{ $('Item Lists').item.json['Item ID'] }}",
+            "uploaded": "yes"
+          },
+          "matchingColumns": [
+            "Item ID"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Size",
+              "displayName": "Size",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Packaging",
+              "displayName": "Packaging",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Condition",
+              "displayName": "Condition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Shoes",
+              "displayName": "Shoes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Payment Method",
+              "displayName": "Payment Method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Cost",
+              "displayName": "Cost",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "List price",
+              "displayName": "List price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Size ID",
+              "displayName": "Size ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Size Type",
+              "displayName": "Size Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Color ID",
+              "displayName": "Color ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Color Type",
+              "displayName": "Color Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Fabric ID",
+              "displayName": "Fabric ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Fabric Type",
+              "displayName": "Fabric Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Age Group ID",
+              "displayName": "Age Group ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Age Group Type",
+              "displayName": "Age Group Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Neckline ID",
+              "displayName": "Neckline ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Neckline Type",
+              "displayName": "Neckline Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Target Gender ID",
+              "displayName": "Target Gender ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Target Gender Type",
+              "displayName": "Target Gender Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Collections ID",
+              "displayName": "Collections ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Collections Type",
+              "displayName": "Collections Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "SKU",
+              "displayName": "SKU",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Transaction ID",
+              "displayName": "Transaction ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Item ID",
+              "displayName": "Item ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "uploaded",
+              "displayName": "uploaded",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "print",
+              "displayName": "print",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f2d61992-c289-4728-80fc-8c0d384e14a1",
+      "name": "Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        7264,
+        800
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleApi": {
+          "id": "4",
+          "name": "DDWS SHEETS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "Chamber13 <support@chamber13nyc.com>",
+        "toEmail": "={{ $('Set').item.json.items[0].Email }}",
+        "subject": "Receipt Chamber-13 NYC ",
+        "emailFormat": "html",
+        "html": "=<div>{{ $json[\"html\"] }}</div>",
+        "options": {}
+      },
+      "id": "8bb6ec0a-f713-4908-a9f4-8fcd0521f416",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        5072,
+        512
+      ],
+      "webhookId": "aca6eaa3-a1d1-4f51-8fd7-00e5647bd679",
+      "credentials": {
+        "smtp": {
+          "id": "LDAgFuhV96iPGNdo",
+          "name": "SMTP account"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Access the input data correctly in n8n\nconst inputData = $input.all()[0].json; // Get the first input item's JSON data\nconst itemsArray = inputData.items; // Access the items array\nlet tableRows = '';\nlet totalCost = 0;\n\n// Get timestamp and convert from Excel serial date\nconst excelSerialDate = itemsArray[0].timestamp;\nlet timestamp = new Date((excelSerialDate - (25567 + 2)) * 86400 * 1000);\nlet formattedDate = `${timestamp.getMonth() + 1}/${timestamp.getDate()}/${timestamp.getFullYear()}`;\n\n// Extract customer information\nlet name = itemsArray[0].Name;\nlet email = itemsArray[0].Email;\nlet phoneNumber = itemsArray[0].Phone;\nlet transactionID = inputData.transactionId; // Get transaction ID from input data\nlet paymentMethod = itemsArray[0]['Payment Method'];\n\n// Build table rows for each item\nitemsArray.forEach(item => { \n    totalCost += item.Cost;\n    tableRows += `\n    <tr>\n        <td style=\"padding: 12px 15px; border-bottom: 1px solid #2a2a2a; font-size: 14px; color: #e0e0e0;\">\n            <div style=\"font-weight: 600; color: #ffffff; margin-bottom: 4px;\">${item[\"Title\"]}</div>\n            <div style=\"font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.5px;\">Size: ${item.Size} • ${item.Condition}</div>\n        </td>\n        <td style=\"padding: 12px 15px; border-bottom: 1px solid #2a2a2a; text-align: right; font-size: 16px; font-weight: 600; color: #4CAF50; white-space: nowrap;\">$${item.Cost.toFixed(2)}</td>\n    </tr>`;\n});\n\nconst output = `\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Chamber 13 NYC - Receipt</title>\n    <!--[if mso]>\n    <noscript>\n        <xml>\n            <o:OfficeDocumentSettings>\n                <o:PixelsPerInch>96</o:PixelsPerInch>\n            </o:OfficeDocumentSettings>\n        </xml>\n    </noscript>\n    <![endif]-->\n</head>\n<body style=\"margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0a0a0a; color: #ffffff;\">\n    <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\" style=\"background-color: #0a0a0a;\">\n        <tr>\n            <td align=\"center\" style=\"padding: 20px 0;\">\n                <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"600\" style=\"max-width: 600px; width: 100%; background-color: #1a1a1a; border-radius: 8px; box-shadow: 0 4px 24px rgba(0,0,0,0.8);\">\n                    <!-- Header -->\n                    <tr>\n                        <td style=\"padding: 40px 30px 30px; text-align: center; background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%); border-radius: 8px 8px 0 0;\">\n                            <div style=\"font-size: 32px; font-weight: 900; letter-spacing: -1px; margin-bottom: 8px; text-transform: uppercase; background: linear-gradient(45deg, #fff, #888); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;\">CHAMBER</div>\n                            <div style=\"font-size: 24px; font-weight: 300; letter-spacing: 8px; color: #666; margin-bottom: 20px;\">13</div>\n                            <div style=\"font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: #666;\">NYC Streetwear Exchange</div>\n                        </td>\n                    </tr>\n                    \n                    <!-- Transaction Info -->\n                    <tr>\n                        <td style=\"padding: 30px;\">\n                            <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\">\n                                <tr>\n                                    <td style=\"background-color: #0f0f0f; border-radius: 8px; padding: 20px; margin-bottom: 20px;\">\n                                        <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\">\n                                            <tr>\n                                                <td style=\"padding-bottom: 10px;\">\n                                                    <span style=\"color: #666; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;\">Transaction ID</span><br>\n                                                    <span style=\"color: #fff; font-size: 16px; font-weight: 600;\">#${transactionID}</span>\n                                                </td>\n                                                <td style=\"text-align: right; padding-bottom: 10px;\">\n                                                    <span style=\"color: #666; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;\">Date</span><br>\n                                                    <span style=\"color: #fff; font-size: 16px; font-weight: 600;\">${formattedDate}</span>\n                                                </td>\n                                            </tr>\n                                        </table>\n                                    </td>\n                                </tr>\n                            </table>\n                            \n                            <!-- Customer Info -->\n                            <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\" style=\"margin-bottom: 30px;\">\n                                <tr>\n                                    <td style=\"padding: 15px 0; border-bottom: 1px solid #2a2a2a;\">\n                                        <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\">\n                                            <tr>\n                                                <td>\n                                                    <div style=\"color: #666; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;\">Customer</div>\n                                                    <div style=\"color: #fff; font-size: 16px; font-weight: 600;\">${name}</div>\n                                                </td>\n                                            </tr>\n                                            <tr>\n                                                <td style=\"padding-top: 8px;\">\n                                                    <div style=\"color: #888; font-size: 14px;\">${email}</div>\n                                                    <div style=\"color: #888; font-size: 14px;\">${phoneNumber}</div>\n                                                </td>\n                                            </tr>\n                                        </table>\n                                    </td>\n                                </tr>\n                            </table>\n                            \n                            <!-- Items -->\n                            <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\" style=\"margin-bottom: 20px;\">\n                                <tr>\n                                    <td>\n                                        <div style=\"color: #666; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px; padding: 0 15px;\">Items We're Buying From You</div>\n                                    </td>\n                                </tr>\n                                <tr>\n                                    <td style=\"background-color: #0f0f0f; border-radius: 8px; overflow: hidden;\">\n                                        <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\">\n                                            ${tableRows}\n                                        </table>\n                                    </td>\n                                </tr>\n                            </table>\n                            \n                            <!-- Total -->\n                            <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\" style=\"margin-bottom: 30px;\">\n                                <tr>\n                                    <td style=\"padding: 20px; background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%); border-radius: 8px; border: 1px solid #2a2a2a;\">\n                                        <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\">\n                                            <tr>\n                                                <td>\n                                                    <div style=\"color: #666; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;\">Subtotal</div>\n                                                </td>\n                                                <td style=\"text-align: right;\">\n                                                    <div style=\"color: #888; font-size: 16px;\">$${totalCost.toFixed(2)}</div>\n                                                </td>\n                                            </tr>\n                                            <tr>\n                                                <td style=\"padding-top: 8px;\">\n                                                    <div style=\"color: #666; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;\">Tax</div>\n                                                </td>\n                                                <td style=\"text-align: right; padding-top: 8px;\">\n                                                    <div style=\"color: #888; font-size: 16px;\">$0.00</div>\n                                                </td>\n                                            </tr>\n                                            <tr>\n                                                <td style=\"padding-top: 15px; border-top: 2px solid #4CAF50;\">\n                                                    <div style=\"color: #fff; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;\">Total Payout</div>\n                                                </td>\n                                                <td style=\"text-align: right; padding-top: 15px; border-top: 2px solid #4CAF50;\">\n                                                    <div style=\"color: #4CAF50; font-size: 24px; font-weight: 700;\">${totalCost.toFixed(2)}</div>\n                                                </td>\n                                            </tr>\n                                        </table>\n                                    </td>\n                                </tr>\n                            </table>\n                            \n                            <!-- Payment Method -->\n                            <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\" style=\"margin-bottom: 30px;\">\n                                <tr>\n                                    <td style=\"text-align: center; padding: 15px; background-color: #0f0f0f; border-radius: 8px;\">\n                                        <div style=\"color: #666; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;\">Payment Method</div>\n                                        <div style=\"color: #fff; font-size: 16px; font-weight: 600;\">Paid via ${paymentMethod}</div>\n                                    </td>\n                                </tr>\n                            </table>\n                            \n                            <!-- Thank You Message -->\n                            <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\">\n                                <tr>\n                                    <td style=\"text-align: center; padding: 20px 0;\">\n                                        <div style=\"font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 8px; letter-spacing: -0.5px; text-transform: uppercase;\">Purchase Receipt</div>\n                                        <div style=\"font-size: 20px; font-weight: 700; color: #fff; margin-bottom: 8px; letter-spacing: -0.5px;\">Thanks for selling to us!</div>\n                                        <div style=\"font-size: 14px; color: #666; line-height: 1.6;\">Your items have been authenticated. Payment confirmed.</div>\n                                    </td>\n                                </tr>\n                            </table>\n                        </td>\n                    </tr>\n                    \n                    <!-- Footer -->\n                    <tr>\n                        <td style=\"padding: 30px; text-align: center; background-color: #0f0f0f; border-radius: 0 0 8px 8px;\">\n                            <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"100%\">\n                                <tr>\n                                    <td style=\"padding-bottom: 20px;\">\n                                        <div style=\"display: inline-block; margin: 0 10px;\">\n                                            <a href=\"https://instagram.com/chamber13nyc\" style=\"color: #666; text-decoration: none; font-size: 12px;\">INSTAGRAM</a>\n                                        </div>\n                                        <div style=\"display: inline-block; margin: 0 10px;\">\n                                            <a href=\"https://www.chamber13nyc.com\" style=\"color: #666; text-decoration: none; font-size: 12px;\">WEBSITE</a>\n                                        </div>\n                                    </td>\n                                </tr>\n                                <tr>\n                                    <td>\n                                        <div style=\"font-size: 11px; color: #444; text-transform: uppercase; letter-spacing: 1px;\">Chamber-13 NYC</div>\n                                        <div style=\"font-size: 10px; color: #333; margin-top: 5px;\">© 2025 All Rights Reserved</div>\n                                    </td>\n                                </tr>\n                            </table>\n                        </td>\n                    </tr>\n                </table>\n            </td>\n        </tr>\n    </table>\n</body>\n</html>\n`;\n\nreturn [{ json: { html: output } }];"
+      },
+      "id": "c3f3ca0e-fdd4-4874-bc95-6045312b1f85",
+      "name": "create email html",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        4624,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://chamber-13.myshopify.com/admin/api/2023-04/products.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"product\": {\n    \"title\": \"{{ $json['Title'].replace(/\\\\n/g, ' ').replace(/\\\"/g, '') + ' ' + $json['Condition'] + ($json['Packaging'] && $json['Packaging'].toLowerCase() !== 'n/a' ? ' ' + $json['Packaging'] : '') }}\",\n    \"handle\": \"{{ ($json['Title'] || '').replace(/\\\\n/g, ' ').replace(/\\\\s+/g, '-').replace(/\\\"/g, '').trim() + '-' + $json['SKU'] }}\",\n    \"published\": false,\n    \"published_scope\": \"global\",\n    \"options\": [\n      {\n        \"name\": \"Size\",\n        \"values\": [\"{{ $json['Size Label'] || $json['Size'] }}\"]\n      }\n    ],\n    \"variants\": [\n      {\n        \"price\": \"{{ $json['List price'] }}\",\n        \"sku\": \"{{ $json.SKU }}\",\n        \"barcode\": \"{{ $json.SKU }}\",\n        \"cost\": \"{{ $json['Cost'] }}\",\n        \"condition\": \"{{ $json.Condition }}\",\n        \"inventory_quantity\": 1,\n        \"inventory_management\": \"shopify\",\n        \"inventory_policy\": \"deny\",\n        \"option1\": \"{{ $json['Size Label'] || $json['Size'] }}\"\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "id": "314c09ad-82cf-4df5-b805-ce7c5c782991",
+      "name": "Shopify Add Product",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        4848,
+        720
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "15",
+          "name": "chamber 13 access token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://quickbooks.api.intuit.com/v3/company/9130356894763666/billpayment?minorversion=65",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"VendorRef\": {\n    \"value\": \"{{ $json['Bill']['VendorRef']['value'] }}\",\n    \"name\": \"{{ $json['Bill']['VendorRef']['name'] }}\"\n  },\n  \"TxnDate\": \"{{ $json['Bill']['TxnDate'] }}\",\n  \"TotalAmt\": {{ $json['Bill']['TotalAmt'] }},\n  \"PayType\": \"Check\",\n  \"PrivateNote\": \"automated\",\n  \"sparse\": false,\n  \"Line\": [\n    {\n      \"Amount\": {{ $json['Bill']['TotalAmt'] }},\n      \"LinkedTxn\": [\n        {\n          \"TxnId\": \"{{ $json['Bill']['Id'] }}\",\n          \"TxnType\": \"Bill\"\n        }\n      ]\n    }\n  ],\n  \"CheckPayment\": {\n    \"PrintStatus\": \"NeedToPrint\",\n    \"BankAccountRef\": {\n      \"name\": \"Checking\",\n      \"value\": 20\n    }\n  }\n}\n",
+        "options": {}
+      },
+      "id": "edda8b55-38f5-4a64-a812-11f4b1d15b9f",
+      "name": "mark paid",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        4192,
+        512
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "11",
+          "name": "Avraham Thirft Store - QB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://quickbooks.api.intuit.com/v3/company/9130356894763666/billpayment?minorversion=65",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"VendorRef\": {\n    \"value\": \"{{ $json['Bill']['VendorRef']['value'] }}\",\n    \"name\": \"{{ $json['Bill']['VendorRef']['name'] }}\"\n  },\n  \"TxnDate\": \"{{ $json['Bill']['TxnDate'] }}\",\n  \"TotalAmt\": {{ $json['Bill']['TotalAmt'] }},\n  \"PayType\": \"Check\",\n  \"PrivateNote\": \"automated\",\n  \"sparse\": false,\n  \"Line\": [\n    {\n      \"Amount\": {{ $json['Bill']['TotalAmt'] }},\n      \"LinkedTxn\": [\n        {\n          \"TxnId\": \"{{ $json['Bill']['Id'] }}\",\n          \"TxnType\": \"Bill\"\n        }\n      ]\n    }\n  ],\n  \"CheckPayment\": {\n    \"PrintStatus\": \"NeedToPrint\",\n    \"BankAccountRef\": {\n      \"name\": \"Checking\",\n      \"value\": 20\n    }\n  }\n}\n",
+        "options": {}
+      },
+      "id": "76625147-6feb-4392-a8bf-c8a83e378770",
+      "name": "mark paid1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        4192,
+        736
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "11",
+          "name": "Avraham Thirft Store - QB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json['error'] }}",
+              "value2": "Bad request - please check your parameters"
+            }
+          ]
+        }
+      },
+      "id": "7003441c-0d98-44d0-aefd-adaa6b56ee87",
+      "name": "IF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        3744,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "content": "1. check vendor for trimmed first and last name\n2. if fail check vendor for double space first and last name",
+        "height": 408.0326128628668,
+        "width": 1436.978814753389
+      },
+      "id": "9c34b17f-484e-4fe1-bfd3-00a8937f0a7f",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3168,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "vendor",
+        "operation": "getAll",
+        "filters": {
+          "query": "=WHERE DisplayName = '{{ (() => {\n  let name = $(\"Code\").item.json.Name.replace(/'/g,\"%\").trim();\n  if (name.includes(\"  \")) {\n    return name.replace(/ {2,}/g, \" \");\n  } else {\n    return name.replace(\" \", \"  \");\n  }\n})() }}'\n"
+        }
+      },
+      "id": "0c067c84-50ca-4e13-a1e6-32c9dc722bc3",
+      "name": "Check for vendor with extra space",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [
+        3312,
+        688
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "11",
+          "name": "Avraham Thirft Store - QB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "vendor",
+        "operation": "create",
+        "displayName": "=Collard&Manson",
+        "additionalFields": {}
+      },
+      "id": "0bb8bfb6-146a-4ca6-b738-a1149ea4a6ef",
+      "name": "QuickBooks Online",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        2368
+      ],
+      "alwaysOutputData": false,
+      "retryOnFail": false,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "content": "## v4 Updates\n\n- Fixed Error in quickbooks if name had \"'\" in it.\n\nOther issues to be aware of - if user has an email already created in the system under a different name we get some issue. Work around is to create user without email address in quickbooks. We didn't implement fix for this yet\n\n- If product has ' or \" we will get json error from shopify",
+        "height": 360,
+        "width": 600
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        992,
+        112
+      ],
+      "typeVersion": 1,
+      "id": "415d7fff-6f1b-425b-acc4-3d4ace4bde23",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://quickbooks.api.intuit.com/v3/company/9130356894763666/bill?minorversion=65",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"Line\": {{ JSON.stringify($('Code').item.json.Line) }},\n  \"VendorRef\": {\n    \"value\": {{ $('QuickBooks Online1').item.json[\"Id\"] }}}\n}\n",
+        "options": {}
+      },
+      "id": "d482dd40-2cff-4b92-aea6-b017499f3afd",
+      "name": "Create Bill (after id creation)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        3968,
+        736
+      ],
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "11",
+          "name": "Avraham Thirft Store - QB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "product",
+        "operation": "get",
+        "productId": "9983023677728",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.shopify",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        1072
+      ],
+      "id": "0ac53f58-b8c4-4ae9-85a0-a1c7a5691129",
+      "name": "Shopify",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "15",
+          "name": "chamber 13 access token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://chamber-13.myshopify.com/admin/api/2024-01/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n    \"query\": \"query getProductCategory($productId: ID!) { product(id: $productId) { id title category { id name fullName } } }\",\n    \"variables\": {\n      \"productId\": \"gid://shopify/Product/9983028822304\"\n    }\n  }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1328,
+        1840
+      ],
+      "id": "2c6674ad-ec77-4f5f-908d-ba76ca8086ed",
+      "name": "get product metafield",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "15",
+          "name": "chamber 13 access token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://chamber-13.myshopify.com/admin/api/2024-01/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n    \"query\": \"query { sizes: metaobjects(first: 100, type: \\\"shopify--size\\\") { edges { node { id type displayName handle fields { key value } } } } colors: metaobjects(first: 100, type: \\\"shopify--color-pattern\\\") { edges { node { id type displayName handle fields { key value } } } } necklines: metaobjects(first: 100, type: \\\"shopify--neckline\\\") { edges { node { id type displayName handle fields { key value } } } } genders: metaobjects(first: 100, type: \\\"shopify--target-gender\\\") { edges { node { id type displayName handle fields { key value } } } } ageGroups: metaobjects(first: 100, type: \\\"shopify--age-group\\\") { edges { node { id type displayName handle fields { key value } } } } fabrics: metaobjects(first: 100, type: \\\"shopify--fabric\\\") { edges { node { id type displayName handle fields { key value } } } } sleeveLengths: metaobjects(first: 100, type: \\\"shopify--sleeve-length-type\\\") { edges { node { id type displayName handle fields { key value } } } } }\"\n  }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1328,
+        1584
+      ],
+      "id": "903fdef9-d13a-4cea-9014-35c9fbf89f48",
+      "name": "HTTP Request",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "15",
+          "name": "chamber 13 access token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "product",
+        "operation": "update",
+        "productId": "9983023677728",
+        "updateFields": {
+          "product_type": "Uncategorized"
+        }
+      },
+      "type": "n8n-nodes-base.shopify",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        1328
+      ],
+      "id": "20a0d3cb-e5fb-487d-82e8-65318c911613",
+      "name": "Shopify1",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "15",
+          "name": "chamber 13 access token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://chamber-13.myshopify.com/admin/api/2024-01/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "\"category\": {\n  \"productTaxonomyNodeId\": \"gid://shopify/ProductTaxonomyNode/1\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1328,
+        2112
+      ],
+      "id": "7772bdb8-fb47-4b05-bec4-cfe29d21b829",
+      "name": "get product metafield1",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "15",
+          "name": "chamber 13 access token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://chamber-13.myshopify.com/admin/api/2024-01/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": \"mutation productUpdate($input: ProductInput!) { productUpdate(input: $input) { product { id title category { id name } } userErrors { field message } } }\",\n  \"variables\": {\n    \"input\": {\n      \"id\": \"{{ $json.admin_graphql_api_id }}\",\n      \"productCategory\": {\n        \"productTaxonomyNodeId\": \"gid://shopify/ProductTaxonomyNode/9483\"\n      }\n    }\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6384,
+        736
+      ],
+      "id": "911a41f8-e546-4d57-96e7-7b763588a397",
+      "name": "Shopify Update Tax Code/category",
+      "credentials": {
+        "shopifyApi": {
+          "id": "13",
+          "name": "Shopify Access Token account"
+        },
+        "shopifyAccessTokenApi": {
+          "id": "15",
+          "name": "chamber 13 access token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://chamber-13.myshopify.com/admin/api/2024-01/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.toJsonString() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6832,
+        720
+      ],
+      "id": "fa3c9815-71a9-44d7-95c2-5bb970de6211",
+      "name": "Shopify update metapfields",
+      "credentials": {
+        "shopifyApi": {
+          "id": "13",
+          "name": "Shopify Access Token account"
+        },
+        "shopifyAccessTokenApi": {
+          "id": "15",
+          "name": "chamber 13 access token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Access the input data correctly in n8n\nconst inputData = $input.all()[0].json; // Get the first input item's JSON data\nconst itemsArray = inputData.items; // Access the items array\nlet tableRows = '';\nlet totalCost = 0;\n\n// Get timestamp and convert from Excel serial date\nconst excelSerialDate = itemsArray[0].timestamp;\nlet timestamp = new Date((excelSerialDate - (25567 + 2)) * 86400 * 1000);\nlet formattedDate = `${timestamp.getMonth() + 1}/${timestamp.getDate()}/${timestamp.getFullYear()}`;\n\n// Extract customer information\nlet name = itemsArray[0].Name;\nlet email = itemsArray[0].Email;\nlet phoneNumber = itemsArray[0].Phone;\nlet transactionID = inputData.transactionId; // Get transaction ID from input data\nlet paymentMethod = itemsArray[0]['Payment Method'];\n\n// Build table rows for each item\nitemsArray.forEach(item => { \n    totalCost += item.Cost;\n    tableRows += `\n    <tr>\n        <td>${item[\"Title\"]} (Size: ${item.Size})</td>\n        <td>${item.Condition}</td>\n        <td class=\"price\">${item.Cost.toFixed(2)}</td>\n    </tr>`;\n});\n\n// Add subtotal, tax, and total rows\ntableRows += `\n<tr>\n    <td colspan=\"2\" class=\"sum-up line\">Subtotal</td>\n    <td class=\"line price\">${totalCost.toFixed(2)}</td>\n</tr>\n<tr>\n    <td colspan=\"2\" class=\"sum-up\">Tax</td>\n    <td class=\"price\">0.00</td>\n</tr>\n<tr>\n    <th colspan=\"2\" class=\"total text\">Total</th>\n    <th class=\"total price\">${totalCost.toFixed(2)}</th>\n</tr>`;\n\nconst output = `\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <style>\n        body {\n            margin: 0;\n            padding: 0;\n            font-family: 'PT Sans', sans-serif;\n        }\n\n        @page {\n            size: 2.8in 11in;\n            margin-top: 0cm;\n            margin-left: 0cm;\n            margin-right: 0cm;\n        }\n\n        table {\n            width: 100%;\n        }\n\n        tr {\n            width: 100%;\n        }\n\n        h1 {\n            text-align: center;\n            vertical-align: middle;\n        }\n\n        #logo {\n            width: 60%;\n            text-align: center;\n            -webkit-align-content: center;\n            align-content: center;\n            padding: 5px;\n            margin: 2px;\n            display: block;\n            margin: 0 auto;\n        }\n\n        header {\n            width: 100%;\n            text-align: center;\n            -webkit-align-content: center;\n            align-content: center;\n            vertical-align: middle;\n        }\n\n        .items thead {\n            text-align: center;\n        }\n\n        .center-align {\n            text-align: center;\n        }\n\n        .bill-details td { \n            font-size: 12px; \n            text-align: left; \n        } \n\n        .receipt {\n            font-size: medium;\n        }\n\n        .items .heading {\n            font-size: 12.5px;\n            text-transform: uppercase;\n            border-top: 1px solid black;\n            margin-bottom: 4px;\n            border-bottom: 1px solid black;\n            vertical-align: middle;\n        }\n\n        .items thead tr th:first-child,\n        .items tbody tr td:first-child {\n            width: 47%;\n            min-width: 47%;\n            max-width: 47%;\n            word-break: break-all;\n            text-align: left;\n        }\n\n        .items td {\n            font-size: 12px;\n            text-align: right;\n            vertical-align: bottom;\n        }\n\n        .price::before {\n            content: \"$\";\n            font-family: Arial;\n            text-align: right;\n        }\n\n        .sum-up {\n            text-align: right !important;\n        }\n        \n        .total {\n            font-size: 13px;\n            border-top: 1px dashed black !important;\n            border-bottom: 1px dashed black !important;\n        }\n        \n        .total.text, .total.price {\n            text-align: right;\n        }\n        \n        .total.price::before {\n            content: \"$\"; \n        }\n        \n        .line {\n            border-top: 1px solid black !important;\n        }\n        \n        .heading.rate {\n            width: 20%;\n        }\n        \n        .heading.amount {\n            width: 25%;\n        }\n        \n        .heading.qty {\n            width: 5%\n        }\n        \n        p {\n            padding: 1px;\n            margin: 0;\n        }\n        \n        section, footer {\n            font-size: 12px;\n        }\n    </style>\n</head>\n<body style=\"margin-top:0;margin-bottom:0;margin-right:0;margin-left:0;padding-top:0;padding-bottom:0;padding-right:0;padding-left:0;font-family:'PT Sans', sans-serif;\">\n<header style=\"width:100%;text-align:center;-webkit-align-content:center;align-content:center;vertical-align:middle;\">\n<div id=\"logo\" class=\"media\" data-src=\"logo.png\" src=\"./logo.png\" style=\"width:60%;text-align:center;-webkit-align-content:center;align-content:center;padding-top:5px;padding-bottom:5px;padding-right:5px;padding-left:5px;margin-top:0;margin-bottom:0;margin-right:auto;margin-left:auto;display:block;\"></div>\n<table class=\"bill-details\" style=\"width:100%;\">\n<tbody>\n<tr style=\"width:100%;\">\n<td style=\"font-size:12px;text-align:left;\">Name: <span>${name}</span></td>\n</tr>\n<tr style=\"width:100%;\">\n<td style=\"font-size:12px;text-align:left;\">Email: <span>${email}</span></td>\n</tr>\n<tr style=\"width:100%;\">\n<td style=\"font-size:12px;text-align:left;\">Phone: <span>${phoneNumber}</span></td>\n</tr>\n<tr style=\"width:100%;\">\n<td style=\"font-size:12px;text-align:left;\">Date: <span>${formattedDate}</span></td>\n</tr>\n<tr style=\"width:100%;\">\n<td style=\"font-size:12px;text-align:left;\">Bill #: <span>${transactionID}</span></td>\n</tr>\n<tr style=\"width:100%;\">\n<th class=\"center-align\" colspan=\"2\" style=\"text-align:center;\"><span class=\"receipt\" style=\"font-size:medium;\">Purchasing Receipt</span></th>\n</tr>\n</tbody>\n</table>\n<table class=\"items\" style=\"width:100%;\">\n<thead style=\"text-align:center;\">\n<tr style=\"width:100%;\">\n<th class=\"heading name\" style=\"font-size:12.5px;text-transform:uppercase;border-top-width:1px;border-top-style:solid;border-top-color:black;margin-bottom:4px;border-bottom-width:1px;border-bottom-style:solid;border-bottom-color:black;vertical-align:middle;\">Item</th>\n<th class=\"heading qty\" style=\"font-size:12.5px;text-transform:uppercase;border-top-width:1px;border-top-style:solid;border-top-color:black;margin-bottom:4px;border-bottom-width:1px;border-bottom-style:solid;border-bottom-color:black;vertical-align:middle;\">Condition</th>\n<th class=\"heading amount\" style=\"font-size:12.5px;text-transform:uppercase;border-top-width:1px;border-top-style:solid;border-top-color:black;margin-bottom:4px;border-bottom-width:1px;border-bottom-style:solid;border-bottom-color:black;vertical-align:middle;\">Amount</th>\n</tr>\n</thead>\n<tbody>\n${tableRows}\n</tbody>\n</table>\n<section style=\"font-size:12px;\"><p style=\"text-align:left;padding-top:1px;padding-bottom:1px;padding-right:1px;padding-left:1px;margin-top:0;margin-bottom:0;margin-right:0;margin-left:0;\">\nPaid by: <span>${paymentMethod}</span></p>\n<p style=\"text-align:center;padding-top:1px;padding-bottom:1px;padding-right:1px;padding-left:1px;margin-top:0;margin-bottom:0;margin-right:0;margin-left:0;\">\nThank you for your visit!\n</p>\n</section>\n<footer style=\"text-align:center;font-size:12px;\">\n<p style=\"padding-top:1px;padding-bottom:1px;padding-right:1px;padding-left:1px;margin-top:0;margin-bottom:0;margin-right:0;margin-left:0;\">Chamber-13 NYC</p>\n<p style=\"padding-top:1px;padding-bottom:1px;padding-right:1px;padding-left:1px;margin-top:0;margin-bottom:0;margin-right:0;margin-left:0;\">www.chamber13nyc.com</p>\n</footer>\n</body>\n</html>\n`;\n\nreturn [{ json: { html: output } }];"
+      },
+      "id": "483f8d5d-7b80-4863-af91-b7ff242fc0a1",
+      "name": "create email html1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const defs = [\n  { key: 'fabric',        jsonKey: 'Fabric ID' },\n  { key: 'target-gender', jsonKey: 'Target Gender ID' },\n  { key: 'neckline',      jsonKey: 'Neckline ID' },\n  { key: 'age-group',     jsonKey: 'Age Group ID' },\n  { key: 'color-pattern', jsonKey: 'Color ID' },\n  { key: 'size',          jsonKey: 'Size ID' },\n];\n\n// Get row and product\nconst item = $node[\"Item Lists\"].json;\nconst id = $node[\"Shopify Add Product\"].json.product.admin_graphql_api_id;\n\nconst metafields = defs.reduce((arr, { key, jsonKey }) => {\n  const raw = item[jsonKey];\n  if (raw && raw.includes('Metaobject')) {\n    // Split by commas and clean up\n    const gids = raw.split(',').map(x => x.trim());\n    arr.push({\n      namespace: 'shopify',\n      key,\n      value: JSON.stringify(gids),\n      type: 'list.metaobject_reference',\n    });\n  }\n  return arr;\n}, []);\n\nreturn {\n  query: `mutation productUpdate($input: ProductInput!) {\n    productUpdate(input: $input) {\n      product { id }\n      userErrors { field message }\n    }\n  }`,\n  variables: {\n    input: {\n      id,\n      ...(metafields.length ? { metafields } : {}),\n    },\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6608,
+        720
+      ],
+      "id": "0be678f0-2e48-4052-95e5-401557a9e0b9",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "data.sizes, data.colors,, data.necklines, data.genders,, data.ageGroups, data.fabrics,, data.sleeveLengths",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1552,
+        1584
+      ],
+      "id": "27396728-86ce-4263-a45a-49559e8d8ca3",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://chamber-13.myshopify.com/admin/api/2023-10/collects.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": \"mutation addProductToCollections($id: ID!, $collectionIds: [ID!]!) {\\n  productUpdate(input: {\\n    id: $id,\\n    collectionsToJoin: $collectionIds\\n  }) {\\n    product {\\n      id\\n      title\\n      collections(first: 10) {\\n        edges {\\n          node {\\n            id\\n            title\\n          }\\n        }\\n      }\\n    }\\n    userErrors {\\n      field\\n      message\\n    }\\n  }\\n}\",\n  \"variables\": {\n    \"id\": \"{{ $json.product.admin_graphql_api_id }}\",\n    \"collectionIds\": {{ $json.collections_to_add.map(c => `gid://shopify/Collection/${c.collection_id}`).toJsonString() }}\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5952,
+        720
+      ],
+      "id": "5a64b559-d7f7-40bf-b8b8-e3c562a24fcc",
+      "name": "Shopify - Add collection",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "15",
+          "name": "chamber 13 access token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process EACH item individually to maintain the item relationship\nconst items = $input.all();\nconst output = [];\n\nfor (const item of items) {\n  const row = item.json;\n  \n  // Get the corresponding Shopify product\n  // Since Shopify Add Product processes items in order, we can match by index\n  const shopifyProducts = $('Shopify Add Product').all();\n  const itemIndex = items.indexOf(item);\n  const product = shopifyProducts[itemIndex].json.product;\n  \n  // Check if Collections ID exists and has content\n  if (!row[\"Collections ID\"] || row[\"Collections ID\"].trim() === \"\") {\n    output.push({\n      json: {\n        ...row, // Keep all original item data\n        product: product,\n        product_id: product.id,\n        admin_graphql_api_id: product.admin_graphql_api_id,\n        collections_to_add: [],\n        skip_collections: true\n      }\n    });\n  } else {\n    // Split the collections and filter out empty strings\n    const collections = row[\"Collections ID\"]\n      .split(\",\")\n      .map(id => id.trim())\n      .filter(id => id !== \"\");\n\n    // Prepare collection data\n    const collectionsToAdd = collections.map(id => {\n      const collectionId = id.split(\"/\").pop().trim();\n      return {\n        product_id: product.id,\n        collection_id: collectionId,\n        gid: `gid://shopify/Collection/${collectionId}`\n      };\n    });\n\n    output.push({\n      json: {\n        ...row, // Keep all original item data\n        product: product,\n        product_id: product.id,\n        admin_graphql_api_id: product.admin_graphql_api_id,\n        collections_to_add: collectionsToAdd,\n        skip_collections: false\n      }\n    });\n  }\n}\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5232,
+        720
+      ],
+      "id": "d722d5ce-b87b-4376-9d75-f6db7cc13c58",
+      "name": "Code2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c9dde633-ae47-49cb-829a-f5a9e936820e",
+              "leftValue": "={{ $json.skip_collections }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5440,
+        720
+      ],
+      "id": "f796c341-a20d-4c34-b805-49ddf76d913b",
+      "name": "If"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter non uploaded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check for vendor": {
+      "main": [
+        [
+          {
+            "node": "IF Exist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Exist": {
+      "main": [
+        [
+          {
+            "node": "create bill",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check for vendor with extra space",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QuickBooks Online1": {
+      "main": [
+        [
+          {
+            "node": "IF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Item Lists2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Item Lists2": {
+      "main": [
+        [
+          {
+            "node": "Check for vendor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "separate invoices": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split In Batches1": {
+      "main": [
+        [
+          {
+            "node": "set for split in batches 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter non uploaded": {
+      "main": [
+        [
+          {
+            "node": "separate invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "set for split in batches 1": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create bill": {
+      "main": [
+        [
+          {
+            "node": "mark paid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set": {
+      "main": [
+        [
+          {
+            "node": "create email html",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Item Lists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Item Lists": {
+      "main": [
+        [
+          {
+            "node": "Shopify Add Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create email html": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shopify Add Product": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "mark paid": {
+      "main": [
+        [
+          {
+            "node": "Set",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "mark paid1": {
+      "main": [
+        [
+          {
+            "node": "Set",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF": {
+      "main": [
+        [
+          {
+            "node": "create bill",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Bill (after id creation)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check for vendor with extra space": {
+      "main": [
+        [
+          {
+            "node": "QuickBooks Online1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Bill (after id creation)": {
+      "main": [
+        [
+          {
+            "node": "mark paid1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shopify": {
+      "main": [
+        []
+      ]
+    },
+    "get product metafield": {
+      "main": [
+        []
+      ]
+    },
+    "Shopify update metapfields": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shopify Update Tax Code/category": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Shopify update metapfields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shopify - Add collection": {
+      "main": [
+        [
+          {
+            "node": "Shopify Update Tax Code/category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Shopify - Add collection",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Shopify Update Tax Code/category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionOrder": "v1",
+    "timezone": "America/Chicago"
+  },
+  "versionId": "548dac1f-fabc-4314-9133-d5e2c892af88",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "85fcc6e9c37ec3be648f63606bf0c3c22ea4d3a5f518f30c810811f6c8a6b514"
+  },
+  "id": "b5yV0yuJ1CgPYOvL",
+  "tags": []
+}
