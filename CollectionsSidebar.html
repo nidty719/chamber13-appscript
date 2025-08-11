@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 10px;
+        background-color: #f9f9f9;
+      }
+      .header {
+        background-color: #4285f4;
+        color: white;
+        padding: 10px;
+        margin: -10px -10px 15px -10px;
+        text-align: center;
+        font-weight: bold;
+      }
+      .collections-container {
+        max-height: 400px;
+        overflow-y: auto;
+        border: 1px solid #ddd;
+        background-color: white;
+        padding: 10px;
+        border-radius: 4px;
+      }
+      .collection-item {
+        display: flex;
+        align-items: center;
+        margin: 8px 0;
+        padding: 5px;
+        border-radius: 3px;
+        transition: background-color 0.2s;
+      }
+      .collection-item:hover {
+        background-color: #f0f0f0;
+      }
+      .collection-checkbox {
+        margin-right: 10px;
+        transform: scale(1.2);
+      }
+      .collection-label {
+        cursor: pointer;
+        flex: 1;
+        user-select: none;
+      }
+      .buttons-container {
+        margin-top: 15px;
+        text-align: center;
+      }
+      .btn {
+        background-color: #4285f4;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        margin: 5px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .btn:hover {
+        background-color: #3367d6;
+      }
+      .btn-secondary {
+        background-color: #6c757d;
+      }
+      .btn-secondary:hover {
+        background-color: #545b62;
+      }
+      .current-selection {
+        background-color: #e8f0fe;
+        padding: 10px;
+        border-radius: 4px;
+        margin-bottom: 15px;
+        border-left: 4px solid #4285f4;
+      }
+      .current-selection strong {
+        color: #1a73e8;
+      }
+      .loading {
+        text-align: center;
+        padding: 20px;
+        color: #666;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      Collections for Item Row <?= currentRow ?>
+    </div>
+
+    <div class="current-selection">
+      <strong>Current Selection:</strong> <span id="currentValue"><?= currentValue === 'Click to select...' ? 'None selected' : (currentValue || 'None selected') ?></span>
+    </div>
+
+    <div id="loadingDiv" class="loading">
+      Loading collections...
+    </div>
+
+    <div id="collectionsDiv" class="collections-container" style="display: none;">
+      <!-- Collections will be loaded here -->
+    </div>
+
+    <div class="buttons-container">
+      <button class="btn" onclick="selectAll()">Select All</button>
+      <button class="btn btn-secondary" onclick="clearAll()">Clear All</button>
+      <button class="btn" onclick="updateCollections()">Update Collections</button>
+    </div>
+
+    <script>
+      var currentRow = <?= currentRow ?>;
+      var currentValue = '<?= currentValue ?>';
+      var collections = [];
+
+      // Load collections when the sidebar opens
+      google.script.run
+        .withSuccessHandler(onCollectionsLoaded)
+        .withFailureHandler(onError)
+        .getCollectionsList();
+
+      function onCollectionsLoaded(collectionsList) {
+        collections = collectionsList;
+        renderCollections();
+        
+        // Pre-select current collections (ignore placeholder text)
+        if (currentValue && currentValue.trim() !== '' && currentValue !== 'Click to select...') {
+          var currentCollections = currentValue.split(',').map(function(name) {
+            return name.trim();
+          });
+          
+          currentCollections.forEach(function(collectionName) {
+            var safeId = collectionName.replace(/[^a-zA-Z0-9]/g, '_');
+            var checkbox = document.getElementById('cb_' + safeId);
+            if (checkbox) {
+              checkbox.checked = true;
+            }
+          });
+        }
+        
+        document.getElementById('loadingDiv').style.display = 'none';
+        document.getElementById('collectionsDiv').style.display = 'block';
+      }
+
+      function renderCollections() {
+        var container = document.getElementById('collectionsDiv');
+        var html = '';
+
+        collections.forEach(function(collection) {
+          var safeId = collection.replace(/[^a-zA-Z0-9]/g, '_');
+          html += '<div class="collection-item">';
+          html += '<input type="checkbox" class="collection-checkbox" id="cb_' + safeId + '" data-name="' + collection + '">';
+          html += '<label class="collection-label" for="cb_' + safeId + '">' + collection + '</label>';
+          html += '</div>';
+        });
+
+        container.innerHTML = html;
+      }
+
+      function selectAll() {
+        var checkboxes = document.querySelectorAll('.collection-checkbox');
+        checkboxes.forEach(function(cb) {
+          cb.checked = true;
+        });
+      }
+
+      function clearAll() {
+        var checkboxes = document.querySelectorAll('.collection-checkbox');
+        checkboxes.forEach(function(cb) {
+          cb.checked = false;
+        });
+      }
+
+      function updateCollections() {
+        var selectedCollections = [];
+        var checkboxes = document.querySelectorAll('.collection-checkbox:checked');
+        
+        checkboxes.forEach(function(cb) {
+          selectedCollections.push(cb.getAttribute('data-name'));
+        });
+
+        google.script.run
+          .withSuccessHandler(onUpdateSuccess)
+          .withFailureHandler(onError)
+          .updateCollectionsCell(currentRow, selectedCollections);
+      }
+
+      function onUpdateSuccess(message) {
+        document.getElementById('currentValue').textContent = 
+          getSelectedCollectionsText() || 'None selected';
+        
+        // Show success message
+        var btn = document.querySelector('.btn:last-child');
+        var originalText = btn.textContent;
+        btn.textContent = '✓ Updated!';
+        btn.style.backgroundColor = '#34a853';
+        
+        setTimeout(function() {
+          btn.textContent = originalText;
+          btn.style.backgroundColor = '#4285f4';
+        }, 2000);
+      }
+
+      function getSelectedCollectionsText() {
+        var selectedCollections = [];
+        var checkboxes = document.querySelectorAll('.collection-checkbox:checked');
+        
+        checkboxes.forEach(function(cb) {
+          selectedCollections.push(cb.getAttribute('data-name'));
+        });
+        
+        return selectedCollections.join(', ');
+      }
+
+      function onError(error) {
+        alert('Error: ' + error.toString());
+      }
+    </script>
+  </body>
+</html>
