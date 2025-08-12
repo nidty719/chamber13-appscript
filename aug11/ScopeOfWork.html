@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scope of Work – System Updates</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #111; line-height: 1.5; margin: 0; padding: 0; background: #fafafa; }
+    .container { max-width: 900px; margin: 0 auto; padding: 32px 20px; background: #fff; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    h2 { font-size: 20px; margin: 28px 0 12px; }
+    h3 { font-size: 16px; margin: 20px 0 8px; }
+    p { margin: 8px 0; }
+    ul { margin: 8px 0 8px 20px; }
+    .muted { color: #666; font-size: 14px; }
+    .pill { display: inline-block; background: #f2f2f2; border-radius: 999px; padding: 4px 10px; font-size: 12px; color: #444; }
+    .section { padding-top: 6px; padding-bottom: 6px; }
+    .price { font-weight: 700; }
+    .foot { color: #777; font-size: 12px; margin-top: 24px; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    @media (min-width: 768px) { .grid-2 { grid-template-columns: 1fr 1fr; gap: 16px; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Scope of Work – System Updates</h1>
+    <p class="muted">This proposal covers improvements on top of your current working setup. Written in plain language for quick review.</p>
+
+    <div class="section">
+      <h2>Goals</h2>
+      <ul>
+        <li>Make intake faster and more consistent for staff.</li>
+        <li>Ensure products created online match how you sell (brand, type, size, packaging, condition).</li>
+        <li>Prevent mistakes (wrong names, missing titles, double entries).</li>
+        <li>Keep customers informed with clear receipts.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>What will change</h2>
+      <ul>
+        <li><span class="pill">Inventory & POS sheets</span>
+          <ul>
+            <li>Add fields: <strong>Brand</strong> (links to online Vendor), <strong>Item Type</strong> (links to online Product Type), <strong>Free Name</strong> (extra text), <strong>Description Note</strong> (for product description), and <strong>Alias</strong> (checkbox to skip online listing).</li>
+            <li>Add <strong>Customer ID</strong> and simple dropdowns so picking ID fills Name/Email automatically.</li>
+            <li>Update <strong>Condition</strong> choices: Brand New/New, New with tags, New without tags, Used A+, Used A, Used B+, Used B, Used C+, Used C, Used D, Used F.</li>
+            <li>Keep <strong>Brand</strong> and <strong>Item Type</strong> dropdowns in sync with your online store.</li>
+            <li>Create a simple <strong>Customer list</strong> from recent data to power these dropdowns (and grow over time).</li>
+            <li><strong>Color</strong> remains optional; no change needed right now.</li>
+          </ul>
+        </li>
+        <li><span class="pill">Product creation</span>
+          <ul>
+            <li>Product title becomes: <strong>Vendor (Brand) + Free Name</strong>.</li>
+            <li>Keep <strong>Size</strong> as a variant option. Add <strong>Packaging</strong> and <strong>Condition</strong> as variant options as well (so shoppers can see them clearly), and also save them as product details.</li>
+            <li><strong>Description Note</strong> is added to the product description.</li>
+            <li><strong>Alias</strong> items are not listed online; they go to a separate list for internal use.</li>
+            <li>Remove automatic tagging for other attributes (fabric, age group, neckline, target gender).</li>
+          </ul>
+        </li>
+        <li><span class="pill">Receipts & labels</span>
+          <ul>
+            <li><strong>Labels:</strong> Increase the <strong>dollar amount size</strong> so totals are much easier to read when printing.</li>
+            <li><strong>Customer emails:</strong> Make sure every item shows a <strong>real title</strong> (never “undefined”). We will quality‑check this and correct any cases that could cause missing names.</li>
+            <li><strong>Shoes option:</strong> will continue to print two labels when selected.</li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>What’s included</h2>
+      <ul>
+        <li>Sheet updates (new fields, dropdowns, and simple data validation).</li>
+        <li>Workflow updates to use Brand/Item Type consistently and set Size/Packaging/Condition as options.</li>
+        <li>Alias path (skip listing online; keep for records).</li>
+        <li>Improved vendor matching to reduce duplicates.</li>
+        <li>Clearer <strong>labels</strong> (larger dollar amounts) and more reliable <strong>email receipts</strong> (item titles always present).</li>
+        <li>Status tracking so staff can see if an item was posted successfully or why it failed.</li>
+        <li>Short how‑to guide and quick training call if needed.</li>
+      </ul>
+    </div>
+
+    <div class="section grid grid-2">
+      <div>
+        <h2>Timeline</h2>
+        <ul>
+          <li>Week 1: Sheet updates, dropdowns, customer list; label size change.</li>
+          <li>Week 2: Workflow updates for products, receipts, and vendor handling; testing.</li>
+          <li>UAT & launch: Final review with your team and go‑live.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Pricing</h2>
+        <p><span class="price">Fixed price: $3,900</span> (covers all items above).</p>
+        <h3>Optional</h3>
+        <ul>
+          <li>Add Customer ID into your accounting system as a custom field: +$350.</li>
+          <li>Ongoing support: $400/month.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Assumptions</h2>
+      <ul>
+        <li>Your current system remains in place; these are improvements on top of it.</li>
+        <li>We will keep your existing Collections setup as is.</li>
+        <li>No changes to taxes or product images at this time.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>Acceptance checklist</h2>
+      <ul>
+        <li>Staff can pick Brand and Item Type from dropdowns; product titles read “Vendor (Brand) + Free Name”.</li>
+        <li>Products show Size, Packaging, and Condition as options online and they are also saved as product details.</li>
+        <li>Alias items are kept off the website and stored for internal use.</li>
+        <li>Printed labels show a <strong>much larger dollar amount</strong> for easy reading.</li>
+        <li>Customer emails always show <strong>item titles</strong> (no “undefined”).</li>
+        <li>Success/failure status is visible for each item.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>Warranty & support</h2>
+      <ul>
+        <li>30‑day bug‑fix warranty after launch.</li>
+        <li>Optional monthly support available for updates and questions.</li>
+      </ul>
+    </div>
+
+    <p class="foot">Thank you for the opportunity. We’re focused on making intake smoother for your team and clearer for your customers.</p>
+  </div>
+</body>
+</html>

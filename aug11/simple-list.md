@@ -1,0 +1,18 @@
+- Brand in the sheet should map to Vendor (online)
+- Item Type in the sheet should map to Product Type (online)
+- Product title rule: Vendor (Brand) + Free Name
+- Keep Size as a variant
+- Add Packaging and Condition as variant options (also saved as product details)
+- Add Free Name field (free‑form notes for the title)
+- Add Description Note field (append to product description)
+- Update Condition choices to: Brand New/New, New with tags, New without tags, Used A+, Used A, Used B+, Used B, Used C+, Used C, Used D, Used F
+- Keep Color optional (no change required now)
+- Add Alias checkbox: if checked, do not list online; store separately; allow later archiving behavior
+- Continue Shoes option to print two labels
+- Create Customer list (from recent data) and power dropdowns so picking ID auto‑fills Name/Email
+- Use Customer ID/Name/Email dropdowns instead of manual entry to reduce mistakes
+- Keep Collections as is
+- Do not auto‑apply other attributes for now (fabric, age group, neckline, target gender)
+- Make printed label dollar amount much larger for readability
+- Ensure customer emails always show real item titles (no "undefined")
+- Maintain success/failure status so staff can see what posted and why any item failed
